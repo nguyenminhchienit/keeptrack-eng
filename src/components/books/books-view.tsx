@@ -111,8 +111,8 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
         </section>
       )}
 
-      <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Tabs value={filter} onValueChange={(v) => setFilter(v as typeof filter)} className="min-w-0 max-w-full">
           <TabsList>
             <TabsTrigger value="ALL">All ({data.books.length})</TabsTrigger>
             {data.books.some((b) => b.assigned) && (
@@ -126,8 +126,8 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
             <TabsTrigger value="PAUSED">Paused</TabsTrigger>
           </TabsList>
         </Tabs>
-        <div className="flex gap-2">
-          <div className="relative flex-1 lg:w-64">
+        <div className="flex w-full gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input className="pl-9" placeholder="Search title or author…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search books" />
           </div>

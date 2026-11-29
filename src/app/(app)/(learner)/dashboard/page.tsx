@@ -103,6 +103,52 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         )}
       </header>
 
+      {/* From your teacher */}
+      {assigned.length > 0 && (
+        <Card className="animate-rise">
+          <CardHeader className="flex-row items-start justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <School className="size-4" /> From your teacher
+              </CardTitle>
+              <CardDescription>
+                {openAssigned ? `${openAssigned} open assignment${openAssigned === 1 ? "" : "s"}` : "All assignments done — nice work"}
+              </CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/materials">
+                Class materials <ArrowUpRight />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid gap-2 md:grid-cols-2">
+              {assigned.slice(0, 6).map((a) => {
+                const Icon = a.kind === "HOMEWORK" ? ClipboardList : a.kind === "BOOK" ? BookOpen : BookMarked;
+                const overdue = !a.done && a.dueDate && a.dueDate < d.today;
+                return (
+                  <li key={a.id}>
+                    <Link href={a.href} className="group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors hover:border-foreground/25 hover:bg-foreground/[0.02]">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.05]">
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={a.done ? "block truncate text-sm text-muted-foreground line-through" : "block truncate text-sm font-medium"}>{a.title}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {a.className} · {a.detail}
+                          {a.dueDate ? ` · ${overdue ? "overdue since" : "due"} ${formatDateKey(a.dueDate, "MMM d")}` : ""}
+                        </span>
+                      </span>
+                      {a.done ? <CheckCircle2 className="size-4 shrink-0 text-foreground" /> : <Circle className={overdue ? "size-4 shrink-0 text-destructive" : "size-4 shrink-0 text-muted-foreground"} />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Level progress */}
       <section className="animate-rise overflow-hidden rounded-3xl border bg-card shadow-soft [animation-delay:80ms]">
         <div className="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -173,52 +219,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <StatCard label="Current streak" value={s.currentStreak} suffix="d" hint={s.currentStreak ? "Keep it going" : "Study today to start one"} icon={Flame} />
         <StatCard label="Longest streak" value={s.longestStreak} suffix="d" hint="Personal best" icon={Trophy} />
       </section>
-
-      {/* From your teacher */}
-      {assigned.length > 0 && (
-        <Card className="animate-rise">
-          <CardHeader className="flex-row items-start justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <School className="size-4" /> From your teacher
-              </CardTitle>
-              <CardDescription>
-                {openAssigned ? `${openAssigned} open assignment${openAssigned === 1 ? "" : "s"}` : "All assignments done — nice work"}
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/materials">
-                Class materials <ArrowUpRight />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <ul className="grid gap-2 md:grid-cols-2">
-              {assigned.slice(0, 6).map((a) => {
-                const Icon = a.kind === "HOMEWORK" ? ClipboardList : a.kind === "BOOK" ? BookOpen : BookMarked;
-                const overdue = !a.done && a.dueDate && a.dueDate < d.today;
-                return (
-                  <li key={a.id}>
-                    <Link href={a.href} className="group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors hover:border-foreground/25 hover:bg-foreground/[0.02]">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.05]">
-                        <Icon className="size-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={a.done ? "block truncate text-sm text-muted-foreground line-through" : "block truncate text-sm font-medium"}>{a.title}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {a.className} · {a.detail}
-                          {a.dueDate ? ` · ${overdue ? "overdue since" : "due"} ${formatDateKey(a.dueDate, "MMM d")}` : ""}
-                        </span>
-                      </span>
-                      {a.done ? <CheckCircle2 className="size-4 shrink-0 text-foreground" /> : <Circle className={overdue ? "size-4 shrink-0 text-destructive" : "size-4 shrink-0 text-muted-foreground"} />}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Today */}
       <Card className="animate-rise">

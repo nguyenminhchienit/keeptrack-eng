@@ -31,13 +31,27 @@ Seeded accounts (development only — change the admin password after first logi
 | Role | Can do |
 | --- | --- |
 | **Learner** (`USER`) | The only role with the tracking workspace: dashboard, Keep-Track Sheet, calendar, attendance, homework, books, vocabulary, spaced repetition, analytics, levels and the materials shared with their classes. |
-| **Teacher** (`TEACHER`) | Sees only what they manage. **My Classes**: create classes (each tied to a level), add members (new learner account or existing learner by email), remove members, reset passwords, and open any member to see their full progress and 267-cell sheet (read-only). **Materials**: upload links/files for one of their classes — only that class's members see them. |
+| **Teacher** (`TEACHER`) | Sees only what they manage. **My Classes**: create classes (each tied to a level), add members (new learner account or existing learner by email), remove members, reset passwords, and open any member to see their full progress and 267-cell sheet (read-only). **Learner Progress**: every learner of every class at a glance. **Assignments**: give homework, books and vocabulary lists to a class. **Materials**: upload links/files for one of their classes — only that class's members see them. |
 | **Administrator** (`ADMIN`) | General management: levels, templates, every class (including assigning a teacher), **User Management** (accounts of any role, roles, password resets, deactivation), enrollments, progress monitoring, system settings, and moderating teachers' materials (hide / delete). |
 
 - New accounts get a generated **temporary password**, shown once to the creator and emailed (or logged when SMTP isn't configured). The person must choose a new password at first sign-in.
 - Adding a learner to a class grants access to the class level and makes the class their attendance class on the Keep-Track Sheet.
 - Removing a learner from a class, or deleting a class, never deletes the learner's account or learning data.
 - Teachers and administrators who open a learner page (e.g. `/dashboard`) are redirected to their own home (`/classes`, `/admin`); learner-only server actions also reject staff accounts.
+
+### Class assignments
+
+Teachers assign **homework**, a **book** or a **vocabulary list** to a class from *Assignments*.
+Each class member gets their own copy where they already work, tagged with the class name:
+
+| Teacher assigns | The learner finds it in | The learner can | The teacher sees |
+| --- | --- | --- | --- |
+| Homework (title, instructions, due date, priority, a class material) | **Homework** (filter "From my teacher") | change the status; it can't be deleted | who has finished it |
+| Book (title, author, pages, finish-by date) | **My Books** (tab "From teacher") | log pages, set the status, place it on a sheet cell | not started / page N / finished |
+| Vocabulary list (one word per line: `word - meaning - example`) | **Vocabulary** ("From your teacher" + a collection) | study it as flashcards and in reviews | words reviewed / mastered |
+
+Learners also get a notification and a *From your teacher* card on the dashboard. A learner who joins later receives everything already assigned.
+Editing an assignment updates every copy without touching the learner's own progress; removing it removes homework copies, unstarted book copies and the vocabulary collection (the words stay in the learner's list).
 
 ### The Keep-Track Sheet is tap-to-highlight
 
@@ -101,6 +115,8 @@ src/
                        dashboard, sheet, calendar, attendance, homework, books, vocabulary,
                        spaced-repetition, analytics, levels, materials
     classes/           teachers & admins: classes, members, member progress (read-only)
+    teaching/progress  teachers: progress of every learner in their classes
+    teaching/assignments teachers: homework, books and vocabulary lists for a class
     teaching/materials teachers: learning materials for their classes
     admin/             admin workspace (server-side role check in its layout and every action)
     notifications, settings (every role)
