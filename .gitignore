@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local data
+/prisma/*.db
+/prisma/*.db-journal
+/public/uploads/
+!.env.example
+
+# e2e
+/test-results/
+/playwright-report/
+/.next-build/

@@ -1,0 +1,764 @@
+// KeepTrack English — database schema (SQLite via Prisma)
+//
+// Notes
+// - All primary keys are UUIDs.
+// - "Enum-like" columns are stored as String and validated in the app layer
+//   (see src/lib/constants.ts). Allowed values are documented next to each column.
+// - JSON payloads are stored as String and parsed through zod schemas.
+// - Data isolation: every user-owned row carries userId and every level-scoped row
+//   carries enrollmentId (user x level). The data-access layer (src/lib/dal) always
+//   scopes queries by the authenticated session user — the SQLite equivalent of RLS.
+// - Templates are versioned: a published TemplateVersion is immutable. Enrollments pin
+//   the version they were created with, so later template edits never rewrite history.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// User management
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String
+  role            String    @default("USER") // USER | TEACHER | ADMIN
+  isActive        Boolean   @default(true)
+  isDemo          Boolean   @default(false) // demo data is clearly flagged
+  emailVerifiedAt DateTime?
+  mustChangePassword Boolean @default(false) // set for accounts created by staff with a temporary password
+  createdById     String? // teacher/admin who created the account (self-registration is disabled)
+  lastActiveAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  profile       Profile?
+  settings      UserSettings?
+  sessions      AuthSession[]
+  tokens        AuthToken[]
+  enrollments   UserLevelEnrollment[]
+  motivations   UserMotivation[]
+  studySessions StudySession[]
+  checkins      DailyCheckin[]
+  classGroups   ClassGroup[]
+  attendance    AttendanceRecord[]
+  courses       Course[]
+  tasks         HomeworkTask[]
+  books         Book[]
+  readingLogs   ReadingSession[]
+  readingNotes  ReadingNote[]
+  vocabulary    VocabularyItem[]
+  collections   VocabularyCollection[]
+  vocabReviews  VocabularyReview[]
+  notifications Notification[]
+  completions   TrackingCompletion[]
+  auditLogs     AuditLog[]               @relation("AuditActor")
+  taughtClassrooms     Classroom[]       @relation("ClassroomTeacher")
+  classroomMemberships ClassroomMember[] @relation("ClassroomMemberUser")
+  materials            LearningMaterial[] @relation("MaterialAuthor")
+  assignments          ClassAssignment[]  @relation("AssignmentAuthor")
+}
+
+model Profile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName      String
+  className     String?
+  avatarUrl     String?
+  bio           String?
+  currentEnrollmentId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model UserSettings {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme                String   @default("light") // light | dark | system
+  timezone             String   @default("Asia/Ho_Chi_Minh")
+  dailyTargetMinutes   Int      @default(60)
+  reminderTime         String   @default("20:00") // HH:mm in user timezone
+  preferredStudyDays   String   @default("[1,2,3,4,5,6,0]") // JSON array of weekday numbers (0=Sun)
+  notifyDaily          Boolean  @default(true)
+  notifyVocab          Boolean  @default(true)
+  notifyHomework       Boolean  @default(true)
+  notifyStreak         Boolean  @default(true)
+  notifyLevels         Boolean  @default(true)
+  browserNotifications Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model AuthSession {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  userAgent  String?
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model AuthToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // EMAIL_VERIFY | PASSWORD_RESET
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+model EmailLog {
+  id        String   @id @default(uuid())
+  to        String
+  subject   String
+  body      String
+  delivered Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String // JSON
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   String? // JSON
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Level management
+// ─────────────────────────────────────────────────────────────
+
+model EnglishLevel {
+  id                     String    @id @default(uuid())
+  code                   String    @unique
+  name                   String
+  description            String?
+  status                 String    @default("ACTIVE") // ACTIVE | INACTIVE | ARCHIVED
+  isDefault              Boolean   @default(false)
+  displayOrder           Int       @default(0)
+  openEnrollment         Boolean   @default(false) // users may self-enroll (prerequisites still apply)
+  objectives             String    @default("[]") // JSON string[]
+  completionRequirements String    @default("{}") // JSON { minOverallPercent, sections: {key: percent} }
+  prerequisiteLevelId    String?
+  prerequisiteLevel      EnglishLevel?  @relation("LevelPrerequisite", fields: [prerequisiteLevelId], references: [id], onDelete: SetNull)
+  dependents             EnglishLevel[] @relation("LevelPrerequisite")
+  templateId             String?
+  template               LevelTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  // The template version new enrollments receive. Existing enrollments keep theirs.
+  publishedVersionId     String?
+  publishedVersion       TemplateVersion? @relation("LevelPublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
+  deletedAt              DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  enrollments UserLevelEnrollment[]
+  materials   LearningMaterial[]
+  levelGoals  LevelGoal[]
+  vocabulary  VocabularyItem[]
+  classrooms  Classroom[]
+}
+
+model LevelTemplate {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  status      String    @default("ACTIVE") // ACTIVE | ARCHIVED
+  sourceTemplateId String? // set when duplicated
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  versions TemplateVersion[]
+  levels   EnglishLevel[]
+}
+
+model TemplateVersion {
+  id          String    @id @default(uuid())
+  templateId  String
+  template    LevelTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version     Int
+  status      String    @default("DRAFT") // DRAFT | PUBLISHED | RETIRED
+  notes       String?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sections    TemplateSection[]
+  rules       LearningRule[]
+  enrollments UserLevelEnrollment[]
+  levelsUsing EnglishLevel[] @relation("LevelPublishedVersion")
+
+  @@unique([templateId, version])
+}
+
+model TemplateSection {
+  id                String  @id @default(uuid())
+  versionId         String
+  version           TemplateVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  key               String // stable key within version, e.g. "hours"
+  type              String // HOURS | ATTENDANCE | UNITS | BOOKS | SPACED_REPETITION | CHECKLIST
+  title             String
+  description       String?
+  displayOrder      Int     @default(0)
+  cellCount         Int
+  rows              Int     @default(1) // >1 for grid sections such as spaced repetition
+  columns           Int     @default(10) // display columns (or grid columns when rows>1)
+  numberingStart    Int     @default(1)
+  labelFormat       String  @default("{n}") // tokens: {n} number, {r} row index
+  config            String  @default("{}") // JSON, e.g. spaced-repetition intervals
+  completionPercent Int     @default(100) // % of cells required for section completion
+
+  items TrackingItem[]
+
+  @@unique([versionId, key])
+}
+
+model TrackingItem {
+  id        String @id @default(uuid())
+  sectionId String
+  section   TemplateSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  number    Int // 1-based ordinal within its row
+  row       Int    @default(1)
+  position  Int // 1-based ordinal within the whole section
+  label     String
+
+  completions TrackingCompletion[]
+
+  @@unique([sectionId, position])
+  @@index([sectionId])
+}
+
+model LearningRule {
+  id           String @id @default(uuid())
+  versionId    String
+  version      TemplateVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  displayOrder Int
+  text         String
+}
+
+model UserLevelEnrollment {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  levelId           String
+  level             EnglishLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  templateVersionId String
+  templateVersion   TemplateVersion @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  status            String    @default("ACTIVE") // ACTIVE | COMPLETED | REVOKED
+  assignedById      String? // admin who granted access (null = self/default)
+  enrolledAt        DateTime  @default(now())
+  completedAt       DateTime?
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  completions   TrackingCompletion[]
+  studySessions StudySession[]
+  checkins      DailyCheckin[]
+  classGroups   ClassGroup[]
+  attendance    AttendanceRecord[]
+  courses       Course[]
+  books         Book[]
+  tasks         HomeworkTask[]
+
+  @@unique([userId, levelId])
+  @@index([levelId])
+}
+
+model LevelGoal {
+  id          String @id @default(uuid())
+  levelId     String
+  level       EnglishLevel @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  displayOrder Int   @default(0)
+}
+
+model LearningMaterial {
+  id          String    @id @default(uuid())
+  levelId     String?
+  level       EnglishLevel? @relation(fields: [levelId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  type        String    @default("LINK") // LINK | DOCUMENT | VIDEO | AUDIO | BOOK | OTHER
+  url         String?
+  filePath    String?
+  skill       String?
+  isPublished Boolean   @default(true)
+  // Materials are uploaded by teachers for one of their classes; only that class's members see them.
+  // Legacy rows without a class are visible to everyone enrolled in the level.
+  classroomId String?
+  classroom   Classroom? @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?      @relation("MaterialAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tasks       HomeworkTask[]
+  assignments ClassAssignment[]
+
+  @@index([levelId])
+  @@index([classroomId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Keep-Track Sheet
+// ─────────────────────────────────────────────────────────────
+
+model UserMotivation {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text         String
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// Generic per-cell record (hours, spaced repetition, checklist sections).
+// Attendance/units/books cells are backed by their own domain tables.
+model TrackingCompletion {
+  id               String    @id @default(uuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId     String
+  enrollment       UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  itemId           String
+  item             TrackingItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  status           String    @default("COMPLETED") // PENDING | COMPLETED
+  completedAt      DateTime?
+  dueAt            DateTime? // spaced repetition scheduling
+  title            String? // associated content description
+  notes            String?
+  studySessionId   String?
+  studySession     StudySession? @relation(fields: [studySessionId], references: [id], onDelete: SetNull)
+  vocabularyItemId String?
+  vocabularyItem   VocabularyItem? @relation(fields: [vocabularyItemId], references: [id], onDelete: SetNull)
+  collectionId     String?
+  collection       VocabularyCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([enrollmentId, itemId])
+  @@index([userId])
+  @@index([studySessionId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Learning management
+// ─────────────────────────────────────────────────────────────
+
+model StudySession {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId    String
+  enrollment      UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  title           String
+  skill           String // LISTENING | SPEAKING | READING | WRITING | GRAMMAR | VOCABULARY | PRONUNCIATION | OTHER
+  startedAt       DateTime
+  endedAt         DateTime
+  durationMinutes Int
+  localDate       String // YYYY-MM-DD in the user's timezone at creation
+  notes           String?
+  source          String    @default("SHEET") // SHEET (one completed self-study hour cell) | MANUAL (legacy)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  hourCells TrackingCompletion[]
+
+  @@index([userId, localDate])
+  @@index([enrollmentId])
+}
+
+model DailyCheckin {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId String
+  enrollment   UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  localDate    String // YYYY-MM-DD
+  mood         String? // GREAT | GOOD | OKAY | TIRED
+  note         String?
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, localDate])
+}
+
+model ClassGroup {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId  String
+  enrollment    UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  name          String
+  teacher       String?
+  schedule      String?
+  totalSessions Int      @default(36)
+  isPrimary     Boolean  @default(false) // shown on the Keep-Track Sheet
+  // Set when this attendance class mirrors a teacher-managed Classroom the learner belongs to.
+  classroomId   String?
+  classroom     Classroom? @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  records AttendanceRecord[]
+
+  @@index([enrollmentId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Classrooms (managed by teachers / admins)
+// ─────────────────────────────────────────────────────────────
+
+model Classroom {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  schedule    String?
+  levelId     String
+  level       EnglishLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  teacherId   String
+  teacher     User      @relation("ClassroomTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members     ClassroomMember[]
+  materials   LearningMaterial[]
+  classGroups ClassGroup[]
+  assignments ClassAssignment[]
+
+  @@index([teacherId])
+  @@index([levelId])
+}
+
+model ClassroomMember {
+  id          String    @id @default(uuid())
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation("ClassroomMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  addedById   String?
+  joinedAt    DateTime  @default(now())
+
+  @@unique([classroomId, userId])
+  @@index([userId])
+}
+
+model AttendanceRecord {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId  String
+  enrollment    UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  classGroupId  String
+  classGroup    ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+  sessionNumber Int
+  date          String // YYYY-MM-DD
+  status        String // PRESENT | ABSENT | LATE | EXCUSED
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([classGroupId, sessionNumber])
+  @@index([userId, date])
+}
+
+model Course {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId      String
+  enrollment        UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  title             String
+  description       String?
+  // When set, this course backs a UNITS section of the Keep-Track Sheet.
+  trackingSectionKey String?
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  units CourseUnit[]
+
+  @@index([enrollmentId])
+}
+
+model CourseUnit {
+  id          String    @id @default(uuid())
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  number      Int
+  title       String
+  description String?
+  status      String    @default("TODO") // TODO | IN_PROGRESS | COMPLETED
+  completedAt DateTime?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  lessons Lesson[]
+  tasks   HomeworkTask[]
+
+  @@unique([courseId, number])
+}
+
+model Lesson {
+  id           String   @id @default(uuid())
+  unitId       String
+  unit         CourseUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  displayOrder Int      @default(0)
+  isCompleted  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tasks HomeworkTask[]
+}
+
+model HomeworkTask {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId      String?
+  unit        CourseUnit? @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  lessonId    String?
+  lesson      Lesson?   @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  materialId  String?
+  material    LearningMaterial? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  enrollmentId String
+  enrollment  UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      String    @default("TODO") // TODO | IN_PROGRESS | COMPLETED
+  priority    String    @default("MEDIUM") // LOW | MEDIUM | HIGH
+  dueDate     String? // YYYY-MM-DD
+  completedAt DateTime?
+  // Set when the task was assigned by a teacher to the learner's class.
+  assignmentId String?
+  assignment   ClassAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, enrollmentId])
+  @@index([assignmentId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Books
+// ─────────────────────────────────────────────────────────────
+
+model Book {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollmentId String
+  enrollment   UserLevelEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  slotNumber   Int? // 1..N cell on the Keep-Track Sheet BOOKS section
+  title        String
+  author       String?
+  coverUrl     String?
+  description  String?
+  status       String    @default("WANT_TO_READ") // WANT_TO_READ | READING | COMPLETED | PAUSED
+  currentPage  Int       @default(0)
+  totalPages   Int?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  deletedAt    DateTime?
+  assignmentId String?
+  assignment   ClassAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  readingSessions ReadingSession[]
+  notes           ReadingNote[]
+
+  @@index([enrollmentId])
+  @@index([assignmentId])
+}
+
+model ReadingSession {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  localDate String
+  fromPage  Int
+  toPage    Int
+  minutes   Int?
+  createdAt DateTime @default(now())
+}
+
+model ReadingNote {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  page      Int?
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// Vocabulary
+// ─────────────────────────────────────────────────────────────
+
+model VocabularyItem {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  levelId           String?
+  level             EnglishLevel? @relation(fields: [levelId], references: [id], onDelete: SetNull)
+  word              String
+  pronunciation     String?
+  partOfSpeech      String?
+  definition        String?
+  vietnameseMeaning String?
+  example           String?
+  synonyms          String? // comma separated
+  antonyms          String?
+  tags              String? // comma separated
+  difficulty        String    @default("MEDIUM") // EASY | MEDIUM | HARD
+  notes             String?
+  // SM-2 state
+  easeFactor        Float     @default(2.5)
+  intervalDays      Int       @default(0)
+  repetitions       Int       @default(0)
+  lapses            Int       @default(0)
+  lastReviewedAt    DateTime?
+  nextReviewAt      DateTime?
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  reviews     VocabularyReview[]
+  collections VocabularyCollectionItem[]
+  srCells     TrackingCompletion[]
+
+  @@index([userId, levelId])
+  @@index([userId, nextReviewAt])
+}
+
+model VocabularyCollection {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  assignmentId String?
+  assignment   ClassAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items   VocabularyCollectionItem[]
+  srCells TrackingCompletion[]
+
+  @@index([assignmentId])
+}
+
+/// Homework, a book or a vocabulary list a teacher assigns to a class.
+/// Every member gets their own copy (HomeworkTask / Book / VocabularyCollection) linked by assignmentId,
+/// so it shows up in their usual pages and their progress stays theirs.
+model ClassAssignment {
+  id          String    @id @default(uuid())
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?     @relation("AssignmentAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  kind        String // HOMEWORK | BOOK | VOCABULARY
+  title       String
+  description String?
+  dueDate     String? // YYYY-MM-DD
+  priority    String    @default("MEDIUM") // homework
+  materialId  String? // homework attachment
+  material    LearningMaterial? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  author      String? // book
+  totalPages  Int? // book
+  words       String? // vocabulary: JSON [{ word, meaning, example, partOfSpeech }]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tasks       HomeworkTask[]
+  books       Book[]
+  collections VocabularyCollection[]
+
+  @@index([classroomId])
+}
+
+model VocabularyCollectionItem {
+  collectionId String
+  collection   VocabularyCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  vocabularyId String
+  vocabulary   VocabularyItem @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  addedAt      DateTime @default(now())
+
+  @@id([collectionId, vocabularyId])
+}
+
+model VocabularyReview {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabularyId   String
+  vocabulary     VocabularyItem @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  rating         String // AGAIN | HARD | GOOD | EASY
+  intervalBefore Int
+  intervalAfter  Int
+  easeBefore     Float
+  easeAfter      Float
+  reviewedAt     DateTime @default(now())
+  localDate      String
+
+  @@index([userId, reviewedAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // DAILY_REMINDER | GOAL | VOCAB_REVIEW | HOMEWORK | STREAK | ACHIEVEMENT | LEVEL | SYSTEM
+  title     String
+  body      String
+  href      String?
+  dedupeKey String? // prevents duplicate reminders (e.g. "daily:2026-11-29")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}

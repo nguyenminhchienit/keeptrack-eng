@@ -1,0 +1,35 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { GraduationCap } from "lucide-react";
+import { getLearningContext } from "@/lib/dal/context";
+import { todayKey } from "@/lib/dates";
+import { loadBooks } from "@/features/books/queries";
+import { BooksView } from "@/components/books/books-view";
+import { EmptyState } from "@/components/ui/misc";
+import { Button } from "@/components/ui/button";
+
+export const metadata = { title: "My Books" };
+
+export default async function BooksPage() {
+  const { user, enrollment, timezone } = await getLearningContext();
+  if (!enrollment) {
+    return (
+      <EmptyState
+        icon={GraduationCap}
+        title="No English level selected"
+        description="Enroll in a level to build its book library."
+        action={
+          <Button asChild>
+            <Link href="/levels">Browse levels</Link>
+          </Button>
+        }
+      />
+    );
+  }
+  const data = await loadBooks(user.id, enrollment, timezone);
+  return (
+    <Suspense>
+      <BooksView data={data} today={todayKey(timezone)} levelName={enrollment.level.name} />
+    </Suspense>
+  );
+}

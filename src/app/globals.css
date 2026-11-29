@@ -1,26 +1,251 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * KeepTrack — minimal design tokens.
+ * Ink-on-paper neutrals carry the interface; colour is reserved for status (success / warning /
+ * destructive) and two quiet accents (violet, sky) used sparingly for categories.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --radius: 0.875rem;
+  --background: oklch(0.992 0 0);
+  --foreground: oklch(0.17 0.004 270);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.17 0.004 270);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.17 0.004 270);
+  --primary: oklch(0.2 0.005 270); /* ink */
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.965 0.002 270);
+  --secondary-foreground: oklch(0.25 0.005 270);
+  --muted: oklch(0.962 0.002 270);
+  --muted-foreground: oklch(0.52 0.008 270);
+  --accent: oklch(0.955 0.002 270);
+  --accent-foreground: oklch(0.2 0.005 270);
+  --violet: oklch(0.52 0.12 290);
+  --sky: oklch(0.55 0.1 240);
+  --success: oklch(0.58 0.13 155);
+  --warning: oklch(0.74 0.14 75);
+  --destructive: oklch(0.58 0.2 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.918 0.003 270);
+  --input: oklch(0.89 0.004 270);
+  --ring: oklch(0.45 0.01 270);
+  --sidebar: oklch(0.985 0.001 270);
+  --cell: oklch(0.972 0.002 270);
+  --cell-done: oklch(0.2 0.005 270);
+  --heat-0: oklch(0.95 0.002 270);
+  --heat-1: oklch(0.85 0.004 270);
+  --heat-2: oklch(0.68 0.006 270);
+  --heat-3: oklch(0.45 0.008 270);
+  --heat-4: oklch(0.22 0.006 270);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.04), 0 18px 40px -18px rgb(0 0 0 / 0.18);
+}
+
+.dark {
+  --background: oklch(0.145 0.003 270);
+  --foreground: oklch(0.96 0.002 270);
+  --card: oklch(0.175 0.004 270);
+  --card-foreground: oklch(0.96 0.002 270);
+  --popover: oklch(0.19 0.004 270);
+  --popover-foreground: oklch(0.96 0.002 270);
+  --primary: oklch(0.96 0.002 270);
+  --primary-foreground: oklch(0.16 0.004 270);
+  --secondary: oklch(0.23 0.004 270);
+  --secondary-foreground: oklch(0.92 0.003 270);
+  --muted: oklch(0.22 0.004 270);
+  --muted-foreground: oklch(0.68 0.006 270);
+  --accent: oklch(0.235 0.004 270);
+  --accent-foreground: oklch(0.96 0.002 270);
+  --violet: oklch(0.72 0.11 290);
+  --sky: oklch(0.74 0.09 240);
+  --success: oklch(0.72 0.13 155);
+  --warning: oklch(0.8 0.13 75);
+  --destructive: oklch(0.66 0.18 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.27 0.004 270);
+  --input: oklch(0.32 0.005 270);
+  --ring: oklch(0.75 0.005 270);
+  --sidebar: oklch(0.155 0.003 270);
+  --cell: oklch(0.21 0.004 270);
+  --cell-done: oklch(0.94 0.002 270);
+  --heat-0: oklch(0.22 0.004 270);
+  --heat-1: oklch(0.34 0.005 270);
+  --heat-2: oklch(0.5 0.006 270);
+  --heat-3: oklch(0.7 0.006 270);
+  --heat-4: oklch(0.92 0.003 270);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 18px 40px -18px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-serif), ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: calc(var(--radius) - 2px);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lift: var(--shadow-lift);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-violet: var(--violet);
+  --color-sky: var(--sky);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-cell: var(--cell);
+  --color-cell-done: var(--cell-done);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
+  --animate-rise: kt-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade: kt-fade-in 0.5s ease-out both;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "cv11", "ss01", "ss03";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--foreground) 14%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  /* Grid and flex children may shrink below their content width, so wide tables, long text and
+     cell grids never push the page wider than a phone screen. Low specificity: easy to override. */
+  :where(.grid) > * {
+    min-width: 0;
+  }
+  html,
+  body {
+    overflow-x: clip;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}
+
+/* ── Motion ─────────────────────────────────────────────── */
+@keyframes kt-fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes kt-rise { from { opacity: 0; transform: translateY(14px); filter: blur(4px) } to { opacity: 1; transform: none; filter: none } }
+@keyframes kt-dialog-in { from { opacity: 0; transform: translateY(10px) scale(0.98) } to { opacity: 1; transform: none } }
+@keyframes kt-sheet-in { from { transform: translateY(100%) } to { transform: translateY(0) } }
+@keyframes kt-pop-in { from { opacity: 0; transform: scale(0.96) translateY(-4px) } to { opacity: 1; transform: none } }
+@keyframes kt-shimmer { from { background-position: -200% 0 } to { background-position: 200% 0 } }
+@keyframes kt-grow-x { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@keyframes kt-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes kt-cell-fill {
+  0%, 8% { background: var(--auth-cell); transform: scale(1) }
+  14% { background: var(--auth-ink); transform: scale(1.18) }
+  20%, 82% { background: var(--auth-ink); transform: scale(1) }
+  92%, 100% { background: var(--auth-cell); transform: scale(1) }
+}
+@keyframes kt-marquee { from { transform: translateY(0) } to { transform: translateY(-50%) } }
+@keyframes kt-caret { 0%, 100% { opacity: 1 } 50% { opacity: 0 } }
+@keyframes kt-page { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes kt-ring { 0%, 100% { transform: rotate(0) } 20% { transform: rotate(14deg) } 40% { transform: rotate(-12deg) } 60% { transform: rotate(8deg) } 80% { transform: rotate(-4deg) } }
+
+.kt-fade[data-state="open"] { animation: kt-fade-in 180ms ease-out; }
+.kt-pop[data-state="open"] { animation: kt-pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.kt-dialog[data-state="open"] { animation: kt-sheet-in 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (min-width: 640px) {
+  .kt-dialog[data-state="open"] { animation: kt-dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+/* Children rise in one after another. Works in server components: just add the class. */
+.kt-stagger > * { animation: kt-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.kt-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.kt-stagger > *:nth-child(2) { animation-delay: 60ms; }
+.kt-stagger > *:nth-child(3) { animation-delay: 120ms; }
+.kt-stagger > *:nth-child(4) { animation-delay: 180ms; }
+.kt-stagger > *:nth-child(5) { animation-delay: 240ms; }
+.kt-stagger > *:nth-child(6) { animation-delay: 300ms; }
+.kt-stagger > *:nth-child(7) { animation-delay: 360ms; }
+.kt-stagger > *:nth-child(8) { animation-delay: 420ms; }
+.kt-stagger > *:nth-child(n + 9) { animation-delay: 480ms; }
+
+/* Hover lift for interactive cards. */
+.kt-lift { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s, border-color 0.2s; }
+.kt-lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); border-color: color-mix(in oklch, var(--foreground) 22%, var(--border)); }
+
+.kt-shimmer {
+  background: linear-gradient(90deg, var(--muted) 0%, color-mix(in oklch, var(--muted) 55%, var(--background)) 50%, var(--muted) 100%);
+  background-size: 200% 100%;
+  animation: kt-shimmer 1.6s linear infinite;
+}
+
+/* Animated underline for text links. */
+.kt-link { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.kt-link:hover { background-size: 100% 1px; }
+
+/* Dotted paper texture used behind hero areas. */
+.kt-dots {
+  background-image: radial-gradient(color-mix(in oklch, var(--foreground) 9%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,36 +1,128 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KeepTrack English
 
-## Getting Started
+**Build the habit. Track your progress. Master English.**
 
-First, run the development server:
+A multi-level English learning management and progress-tracking platform built around the original
+paper **MY KEEP-TRACK SHEET** — 100 self-study hours, 36 days of attendance, 80 RESTA homework units,
+18 books and an 11 × 3 spaced-repetition table (**267 numbered cells**), plus the 5 rules and your
+personal reasons for learning.
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install            # also runs `prisma generate`
+npx prisma migrate dev # creates prisma/dev.db and applies migrations
+npm run db:seed        # A2 level, original 267-cell template, achievements, admin account
+npm run dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Seeded accounts (development only — change the admin password after first login):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Account | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@keeptrack.local` (from `ADMIN_EMAIL`) | `12345678` (from `ADMIN_PASSWORD`) |
+| Demo teacher (optional) | `teacher@keeptrack.local` | `12345678` |
+| Demo learner (optional) | `demo@keeptrack.local` | `12345678` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Accounts, roles and classes
 
-## Learn More
+**Self-registration is disabled.** There is no sign-up page; every account is created by staff:
 
-To learn more about Next.js, take a look at the following resources:
+| Role | Can do |
+| --- | --- |
+| **Learner** (`USER`) | The only role with the tracking workspace: dashboard, Keep-Track Sheet, calendar, attendance, homework, books, vocabulary, spaced repetition, analytics, levels and the materials shared with their classes. |
+| **Teacher** (`TEACHER`) | Sees only what they manage. **My Classes**: create classes (each tied to a level), add members (new learner account or existing learner by email), remove members, reset passwords, and open any member to see their full progress and 267-cell sheet (read-only). **Materials**: upload links/files for one of their classes — only that class's members see them. |
+| **Administrator** (`ADMIN`) | General management: levels, templates, every class (including assigning a teacher), **User Management** (accounts of any role, roles, password resets, deactivation), enrollments, progress monitoring, system settings, and moderating teachers' materials (hide / delete). |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- New accounts get a generated **temporary password**, shown once to the creator and emailed (or logged when SMTP isn't configured). The person must choose a new password at first sign-in.
+- Adding a learner to a class grants access to the class level and makes the class their attendance class on the Keep-Track Sheet.
+- Removing a learner from a class, or deleting a class, never deletes the learner's account or learning data.
+- Teachers and administrators who open a learner page (e.g. `/dashboard`) are redirected to their own home (`/classes`, `/admin`); learner-only server actions also reject staff accounts.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### The Keep-Track Sheet is tap-to-highlight
 
-## Deploy on Vercel
+Every one of the 267 cells is simply **done** (highlighted) or **not yet**: tap to highlight, tap again to clear. No dialog, date or reason is needed — the cell records today's date.
+A highlighted self-study hour counts as 60 minutes of study, which feeds the dashboard, calendar, analytics and the teacher's class view.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Demo data is **opt-in** and isolated in accounts flagged `isDemo` (a demo learner and a demo teacher who owns the learner's class):
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run db:seed:demo              # create / rebuild the demo teacher + learner (~90 days of history)
+npm run db:seed:demo -- --remove  # delete the demo accounts and all of their data
+```
+
+Change any account's password from the command line: `npx tsx scripts/set-password.ts <email> <new password>`.
+
+Other scripts: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build`,
+`npm run db:reset` (drops and re-seeds the database), `npm run test:e2e` (Playwright, against a running
+app on :3000; test accounts use `@example.test` and are removed afterwards).
+
+To run a production build next to `npm run dev` without the two overwriting each other, give it its own
+output folder: `NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3100`.
+
+Removed by request to keep the app focused: study-session timer / stopwatch, and goals & achievements.
+
+## Configuration (`.env`)
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | SQLite file, default `file:./dev.db` (relative to `prisma/`) |
+| `APP_URL` | Public base URL used in email links |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional SMTP. When unset, verification/reset emails are printed to the server console and stored in the `EmailLog` table (visible in **Admin → System Settings**) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin account created by the seed |
+
+## Stack
+
+Next.js 15 (App Router, Server Components, Server Actions) · React 19 · strict TypeScript ·
+Tailwind CSS v4 · Radix UI primitives styled in the shadcn/ui pattern · Framer Motion · Recharts ·
+Lucide · React Hook Form + Zod · date-fns · **SQLite via Prisma** · jsPDF for PDF export · Vitest.
+
+### Deviations from the original spec (by request: SQLite instead of Supabase)
+
+| Spec | Implementation |
+| --- | --- |
+| PostgreSQL + Supabase | SQLite + Prisma migrations (`prisma/migrations`). The schema uses UUID keys, foreign keys, indexes, unique constraints, `createdAt`/`updatedAt` and soft deletes, so moving to Postgres is a `provider` change plus a fresh migration. |
+| Supabase Auth | Built-in auth: bcrypt password hashes, random session tokens stored **hashed** in `AuthSession`, httpOnly `SameSite=Lax` cookies, email-verification and password-reset tokens (hashed, single-use, expiring), rate-limited login. No self-registration: staff-created accounts with forced first-login password change. |
+| Row Level Security | Enforced in the server data-access layer (`src/lib/dal/context.ts`): every page and server action resolves the session user on the server and scopes every query by `userId` / `enrollmentId`; ids coming from the client are re-checked for ownership; admin operations call `requireAdmin*()` on the server. Middleware only does an optimistic cookie check. |
+| Supabase Storage | `POST /api/upload` → `public/uploads/<kind>/<uuid>.<ext>` with type/size validation (materials uploads are admin-only). |
+| Enums / JSON columns | Stored as `String` (SQLite) and validated with Zod + `src/lib/constants.ts`. |
+
+## Architecture
+
+```
+prisma/
+  schema.prisma        all entities (users, levels, versioned templates, tracking, learning, vocab, goals…)
+  seed.ts              A2 + original template (267 cells) + rules + achievements + admin
+  seed-demo.ts         optional demo learner + demo teacher (isDemo = true)
+src/
+  app/(auth)/          login, forgot/reset password (no sign-up)
+  app/(app)/           authenticated app shell (sidebar, notifications), navigation filtered by role
+    (learner)/         learner-only workspace — its layout redirects staff:
+                       dashboard, sheet, calendar, attendance, homework, books, vocabulary,
+                       spaced-repetition, analytics, levels, materials
+    classes/           teachers & admins: classes, members, member progress (read-only)
+    teaching/materials teachers: learning materials for their classes
+    admin/             admin workspace (server-side role check in its layout and every action)
+    notifications, settings (every role)
+  app/api/             upload, exports (CSV), notifications polling
+  components/          ui/ (design system), layout/, keep-track/, dashboard/, <module>/
+  features/<module>/   server actions ("use server"), queries and domain services
+  lib/                 db client, auth, data-access context, dates (timezone-aware), templates/cells
+```
+
+### Levels, templates and the 267 cells
+
+- `EnglishLevel` → `LevelTemplate` → `TemplateVersion` → `TemplateSection` → `TrackingItem` (one row per numbered cell).
+- A **published template version is immutable**. Editing creates a new draft version; publishing it only affects *new* enrollments. Each `UserLevelEnrollment` pins the version it started with, so template edits never rewrite anyone's history.
+- All learning records hang off an enrollment (user × level): switching levels never overwrites or deletes progress.
+- Cell numbering is generated by one pure function (`src/lib/templates/cells.ts`) used by both the seed and the admin template editor. Grid sections (spaced repetition) restart numbering per row: `1 (x1) … 11 (x1)`, `1 (x2) …`, `1 (x3) …`.
+
+### How sheet cells stay in sync
+
+| Section | Backed by |
+| --- | --- |
+| Self-study hours | `TrackingCompletion` per cell, each backed by a 60-minute `StudySession` (source `SHEET`) so study time is counted everywhere. |
+| Days of attendance | `AttendanceRecord`s of the level's **primary class** (`ClassGroup.isPrimary`). |
+| RESTA homework units | `CourseUnit` 1…80 of the course linked to the section (`Course.trackingSectionKey`); tasks and lessons hang off the units. |
+| Books | `Book.slotNumber` 1…18 (library books without a slot are not on the sheet). |
+| Spaced repetition | `TrackingCompletion` per cell. On the Spaced Repetition page a column can still be assigned content and review dates (default 1 → 3 → 7 days); the SM-2 vocabulary review system runs alongside it. |
