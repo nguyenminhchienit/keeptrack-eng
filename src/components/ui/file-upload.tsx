@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Upload } from "lucide-react";
 import { upload } from "@vercel/blob/client";
 import { Button } from "./button";
-import { UPLOAD_KINDS, uploadExtension, type UploadKind } from "@/lib/upload-kinds";
+import { UPLOAD_KINDS, resolveUploadType, type UploadKind } from "@/lib/upload-kinds";
 
 let blobMode: Promise<boolean> | undefined;
 /** Asks the server once whether uploads go to Vercel Blob (production) or local disk (dev). */
@@ -17,18 +17,24 @@ function blobEnabled() {
   return blobMode;
 }
 
+/** randomUUID only exists on https/localhost; phones testing over the LAN use plain http. */
+function randomId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function uploadFile(file: File, kind: UploadKind): Promise<string> {
   const rules = UPLOAD_KINDS[kind];
-  const ext = uploadExtension(kind, file.type);
-  if (!ext) throw new Error("Unsupported file type");
+  const type = resolveUploadType(kind, file);
+  if (!type) throw new Error("Unsupported file type");
   if (file.size > rules.max) throw new Error(`File too large (max ${Math.round(rules.max / 1024 / 1024)} MB)`);
 
   if (await blobEnabled()) {
-    const blob = await upload(`${kind}/${crypto.randomUUID()}.${ext}`, file, {
+    const blob = await upload(`${kind}/${randomId()}.${type.ext}`, file, {
       access: "public",
       handleUploadUrl: "/api/upload",
       clientPayload: kind,
-      contentType: file.type,
+      contentType: type.mime,
       multipart: file.size > 5 * 1024 * 1024,
     });
     return blob.url;
@@ -38,9 +44,13 @@ async function uploadFile(file: File, kind: UploadKind): Promise<string> {
   body.append("file", file);
   body.append("kind", kind);
   const res = await fetch("/api/upload", { method: "POST", body });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error ?? "Upload failed");
-  return json.url;
+  // Never call res.json() blindly: a proxy error page isn't JSON, and Safari then reports
+  // the cryptic "The string did not match the expected pattern".
+  const json = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
+  if (res.ok && json?.url) return json.url;
+  if (json?.error) throw new Error(json.error);
+  if (res.status === 413) throw new Error("This file is too large for the server.");
+  throw new Error(`Upload failed (error ${res.status}). Please try again.`);
 }
 
 /** Uploads a file (Vercel Blob in production, /api/upload locally) and returns its public URL. */

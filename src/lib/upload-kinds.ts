@@ -32,7 +32,30 @@ export function isUploadedFileUrl(value: string): boolean {
   return value.startsWith("/uploads/") || /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(value);
 }
 
-/** File extension for an allowed MIME type of this kind, or undefined when the type is not allowed. */
-export function uploadExtension(kind: UploadKind, mime: string): string | undefined {
-  return (UPLOAD_KINDS[kind].types as Record<string, string>)[mime];
+// Phones don't always report the standard MIME type: some send "audio/mp3", others nothing at all.
+const MIME_ALIASES: Record<string, string> = {
+  "audio/mp3": "audio/mpeg",
+  "audio/x-mp3": "audio/mpeg",
+  "audio/x-mpeg": "audio/mpeg",
+  "audio/mpeg3": "audio/mpeg",
+  "audio/x-wav": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/vnd.wave": "audio/wav",
+  "audio/aac": "audio/mp4",
+  "image/jpg": "image/jpeg",
+};
+
+/**
+ * The allowed MIME type and extension for a picked file, or null when it isn't allowed.
+ * Normalises phone-specific MIME names and falls back to the file extension when the
+ * browser reports no (or a generic) type.
+ */
+export function resolveUploadType(kind: UploadKind, file: { type: string; name: string }): { mime: string; ext: string } | null {
+  const types = UPLOAD_KINDS[kind].types as Record<string, string>;
+  const reported = MIME_ALIASES[file.type.toLowerCase()] ?? file.type.toLowerCase();
+  if (types[reported]) return { mime: reported, ext: types[reported] };
+  if (reported && reported !== "application/octet-stream") return null;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const byExt = Object.entries(types).find(([, e]) => e === ext || (ext === "jpeg" && e === "jpg"));
+  return byExt ? { mime: byExt[0], ext: byExt[1] } : null;
 }

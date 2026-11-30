@@ -4,7 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getSessionUser, type SessionUser } from "@/lib/auth/session";
-import { UPLOAD_KINDS, isUploadKind, uploadExtension, type UploadKind } from "@/lib/upload-kinds";
+import { UPLOAD_KINDS, isUploadKind, resolveUploadType, type UploadKind } from "@/lib/upload-kinds";
 
 // Two storage modes:
 // - Vercel Blob (BLOB_READ_WRITE_TOKEN set, i.e. on Vercel): the browser uploads straight to
@@ -61,6 +61,10 @@ async function blobUpload(req: Request, user: SessionUser | null) {
 
 async function localUpload(req: Request, user: SessionUser | null) {
   if (blobEnabled()) return NextResponse.json({ error: "Use Blob uploads" }, { status: 400 });
+  // Vercel's file system is read-only: without a Blob store there is nowhere to save files.
+  if (process.env.VERCEL) {
+    return NextResponse.json({ error: "File storage isn't set up yet. An administrator needs to connect a Vercel Blob store to this project." }, { status: 503 });
+  }
   const form = await req.formData();
   const kind = (form.get("kind") as string) || "image";
   const denied = checkAccess(user, kind);
@@ -69,13 +73,18 @@ async function localUpload(req: Request, user: SessionUser | null) {
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "No file provided" }, { status: 400 });
   const rules = UPLOAD_KINDS[kind as UploadKind];
-  const ext = uploadExtension(kind as UploadKind, file.type);
-  if (!ext) return NextResponse.json({ error: "Unsupported file type" }, { status: 415 });
+  const type = resolveUploadType(kind as UploadKind, file);
+  if (!type) return NextResponse.json({ error: "Unsupported file type" }, { status: 415 });
   if (file.size > rules.max) return NextResponse.json({ error: `File too large (max ${Math.round(rules.max / 1024 / 1024)} MB)` }, { status: 413 });
 
-  const dir = path.join(process.cwd(), "public", "uploads", kind);
-  await mkdir(dir, { recursive: true });
-  const name = `${randomUUID()}.${ext}`;
-  await writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
-  return NextResponse.json({ url: `/uploads/${kind}/${name}` });
+  try {
+    const dir = path.join(process.cwd(), "public", "uploads", kind);
+    await mkdir(dir, { recursive: true });
+    const name = `${randomUUID()}.${type.ext}`;
+    await writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
+    return NextResponse.json({ url: `/uploads/${kind}/${name}` });
+  } catch (err) {
+    console.error("[upload]", err);
+    return NextResponse.json({ error: "The file couldn't be saved on the server." }, { status: 500 });
+  }
 }
