@@ -16,6 +16,8 @@ import { formatDateKey } from "@/lib/dates";
 import { PRIORITIES, type Priority } from "@/lib/constants";
 import { createAssignmentAction, deleteAssignmentAction, updateAssignmentAction } from "@/features/assignments/actions";
 import type { AssignmentRow, AssignmentsData } from "@/features/assignments/queries";
+import { AiListHelper } from "@/components/vocabulary/generate-dialog";
+import { toCefr } from "@/features/vocabulary/ai";
 
 type Kind = AssignmentRow["kind"];
 const KINDS: { kind: Kind; label: string; one: string; icon: LucideIcon; learnerPage: string }[] = [
@@ -185,7 +187,7 @@ function AssignmentCard({ a, onEdit }: { a: AssignmentRow; onEdit: () => void })
   );
 }
 
-export function AssignmentsManager({ data }: { data: AssignmentsData }) {
+export function AssignmentsManager({ data, aiReady }: { data: AssignmentsData; aiReady: boolean }) {
   const { classes, materials, assignments } = data;
   const { pending, run } = useAction();
   const [tab, setTab] = useState<Kind>("HOMEWORK");
@@ -342,6 +344,15 @@ export function AssignmentsManager({ data }: { data: AssignmentsData }) {
                     </NativeSelect>
                   </Field>
                 </div>
+              )}
+              {edit.kind === "VOCABULARY" && (
+                <AiListHelper
+                  defaultTopic={edit.v.title}
+                  defaultLevel={toCefr(classes.find((c) => c.id === edit.v.classroomId)?.levelCode)}
+                  aiReady={aiReady}
+                  onWords={(lines) => set("wordsText", edit.v.wordsText.trim() ? `${edit.v.wordsText.trim()}
+${lines}` : lines)}
+                />
               )}
               {edit.kind === "VOCABULARY" && (
                 <Field label={`Words${wordCount ? ` (${wordCount})` : ""}`} htmlFor="as-words" hint="One word per line: word - meaning - example. The meaning and example are optional.">

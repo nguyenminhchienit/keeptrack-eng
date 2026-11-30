@@ -53,6 +53,22 @@ Each class member gets their own copy where they already work, tagged with the c
 Learners also get a notification and a *From your teacher* card on the dashboard. A learner who joins later receives everything already assigned.
 Editing an assignment updates every copy without touching the learner's own progress; removing it removes homework copies, unstarted book copies and the vocabulary collection (the words stay in the learner's list).
 
+### AI vocabulary generator (Groq, free)
+
+*Vocabulary → Generate with AI*: pick a **topic** (or a suggestion chip), a **CEFR level** (A1–C2, defaults to your level) and **10–30 words**.
+The AI returns each word with IPA, part of speech, Vietnamese meaning, a simple definition and an example. Untick what you don't want, then add the rest; words already in your list are skipped, and the new words can be grouped in a collection (e.g. "Travel (A2)") to study as flashcards.
+Teachers get the same generator in *Assignments → Assign vocabulary list* ("Generate words with AI" fills the word list, which they can edit before assigning).
+
+Setup: create a free key at [console.groq.com/keys](https://console.groq.com/keys) and add it to `.env`, then restart the server:
+
+```env
+GROQ_API_KEY="gsk_..."
+# optional — otherwise openai/gpt-oss-120b, then openai/gpt-oss-20b, then llama-3.1-8b-instant
+GROQ_MODEL=""
+```
+
+Without a key the dialog explains that AI isn't set up. Each user can generate up to 20 lists per hour.
+
 ### The Keep-Track Sheet is tap-to-highlight
 
 Every one of the 267 cells is simply **done** (highlighted) or **not yet**: tap to highlight, tap again to clear. No dialog, date or reason is needed — the cell records today's date.

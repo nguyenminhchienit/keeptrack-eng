@@ -1,4 +1,5 @@
 import { getLearningContext } from "@/lib/dal/context";
+import { isAiConfigured } from "@/lib/ai/groq";
 import { PageHeader } from "@/components/ui/misc";
 import { VocabularyView } from "@/components/vocabulary/vocabulary-view";
 import { getUserVocabularyLevels, getVocabularyStats, listCollections, listVocabulary } from "@/features/vocabulary/queries";
@@ -19,7 +20,7 @@ export default async function VocabularyPage() {
         title="Vocabulary & Flashcards"
         description={`${stats.total} word(s) in ${enrollment?.level.name ?? "all levels"} · ${stats.due} due · ${stats.mastered} mastered · ${stats.learnedThisWeek} added this week`}
       />
-      <VocabularyView items={items} collections={collections} levels={levels} currentLevelId={enrollment?.levelId ?? null} />
+      <VocabularyView items={items} collections={collections} levels={levels} currentLevelId={enrollment?.levelId ?? null} aiReady={isAiConfigured()} />
     </>
   );
 }

@@ -278,3 +278,61 @@ export async function reviewVocabularyAction(input: { vocabularyId: string; rati
     return { ...next, nextReviewAt: nextReviewAt.toISOString() };
   });
 }
+
+// ── AI-generated words ──────────────────────────────────────
+
+const generatedWordSchema = z.object({
+  word: z.string().trim().min(1).max(120),
+  pronunciation: optText(120),
+  partOfSpeech: optText(40),
+  vietnameseMeaning: optText(500),
+  definition: optText(1000),
+  example: optText(1000),
+});
+
+const saveGeneratedSchema = z.object({
+  levelId: z.string().uuid().optional().nullable(),
+  topic: z.string().trim().min(1).max(80),
+  difficulty: z.enum(DIFFICULTIES).default("MEDIUM"),
+  words: z.array(generatedWordSchema).min(1, "Pick at least one word").max(40),
+  // Also group the new words in a collection with this name (created if needed).
+  collectionName: optText(80),
+});
+export type SaveGeneratedInput = z.input<typeof saveGeneratedSchema>;
+
+/** Save the words the user kept from an AI-generated list. Words already in the level are skipped. */
+export async function saveGeneratedWordsAction(input: SaveGeneratedInput) {
+  return runAction(async () => {
+    const user = await requireUserAction();
+    const data = saveGeneratedSchema.parse(input);
+    const level = await resolveLevel(user.id, data.levelId);
+    const tag = data.topic.toLowerCase().replace(/,/g, " ").slice(0, 40);
+
+    let collectionId: string | null = null;
+    if (data.collectionName) {
+      const existing = await db.vocabularyCollection.findFirst({ where: { userId: user.id, name: data.collectionName, assignmentId: null } });
+      collectionId = existing?.id ?? (await db.vocabularyCollection.create({ data: { userId: user.id, name: data.collectionName, description: `Generated with AI · ${data.topic}` } })).id;
+    }
+
+    const have = await db.vocabularyItem.findMany({ where: { userId: user.id, levelId: level, deletedAt: null }, select: { word: true } });
+    const seen = new Set(have.map((h) => h.word.toLowerCase()));
+    let added = 0;
+    for (const w of data.words) {
+      if (seen.has(w.word.toLowerCase())) continue;
+      seen.add(w.word.toLowerCase());
+      await db.vocabularyItem.create({
+        data: {
+          ...w,
+          userId: user.id,
+          levelId: level,
+          difficulty: data.difficulty,
+          tags: `${tag}, ai`,
+          collections: collectionId ? { create: { collectionId } } : undefined,
+        },
+      });
+      added++;
+    }
+    revalidateVocab();
+    return { added, skipped: data.words.length - added };
+  });
+}

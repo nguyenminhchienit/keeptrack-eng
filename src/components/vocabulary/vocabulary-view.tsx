@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { BookMarked, ChevronDown, Download, FolderOpen, FolderPlus, Layers, List, MoreHorizontal, Pencil, Plus, RotateCcw, School, Search, Trash2, Upload, Volume2, X } from "lucide-react";
+import { BookMarked, ChevronDown, Download, FolderOpen, FolderPlus, Layers, List, MoreHorizontal, Pencil, Plus, RotateCcw, School, Search, Sparkles, Trash2, Upload, Volume2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, NativeSelect, type BadgeVariant } from "@/components/ui/misc";
@@ -20,6 +20,7 @@ import type { CollectionListItem, VocabularyListItem } from "@/features/vocabula
 import { VocabularyFormDialog } from "./vocab-form-dialog";
 import { ImportDialog } from "./import-dialog";
 import { CollectionsPanel } from "./collections-panel";
+import { GenerateVocabularyDialog } from "./generate-dialog";
 import { Flashcards } from "./flashcards";
 import { speak } from "./flip-card";
 
@@ -42,11 +43,13 @@ export function VocabularyView({
   collections,
   levels,
   currentLevelId,
+  aiReady,
 }: {
   items: VocabularyListItem[];
   collections: CollectionListItem[];
   levels: { id: string; code: string; name: string }[];
   currentLevelId: string | null;
+  aiReady: boolean;
 }) {
   const [tab, setTab] = useState("list");
   const [q, setQ] = useState("");
@@ -60,6 +63,7 @@ export function VocabularyView({
   const [editing, setEditing] = useState<VocabularyListItem | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
   const { run } = useAction();
   // Captured once per render pass; good enough for status badges.
   const [now] = useState(() => Date.now());
@@ -132,6 +136,9 @@ export function VocabularyView({
           }}
         >
           <Plus /> Add word
+        </Button>
+        <Button variant="outline" onClick={() => setGenerateOpen(true)}>
+          <Sparkles /> Generate with AI
         </Button>
         <Button variant="outline" onClick={() => setImportOpen(true)}>
           <Upload /> Import
@@ -472,6 +479,7 @@ export function VocabularyView({
       </Tabs>
 
       <VocabularyFormDialog open={formOpen} onOpenChange={setFormOpen} item={editing} levels={levels} collections={collections} defaultLevelId={currentLevelId} />
+      <GenerateVocabularyDialog open={generateOpen} onOpenChange={setGenerateOpen} levels={levels} defaultLevelId={currentLevelId} aiReady={aiReady} />
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} levels={levels} collections={collections} defaultLevelId={currentLevelId} />
     </>
   );
