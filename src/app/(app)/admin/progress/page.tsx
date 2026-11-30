@@ -4,7 +4,7 @@ import { Activity, ArrowDown, ArrowUp } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/dal/context";
-import { computeLevelProgress } from "@/features/tracking/progress";
+import { computeLevelProgressMany, EMPTY_PROGRESS } from "@/features/tracking/progress";
 import { shiftDateKey, todayKey } from "@/lib/dates";
 import { formatMinutes } from "@/lib/utils";
 import { Badge, EmptyState, PageHeader, StatCard, Table, TBody, TD, TH, THead, TR } from "@/components/ui/misc";
@@ -49,14 +49,13 @@ export default async function AdminProgressPage({ searchParams }: { searchParams
     _count: true,
   });
   const minByEnrollment = new Map(minutes.map((m) => [m.enrollmentId, m]));
-  const rows = await Promise.all(
-    enrollments.map(async (e) => ({
-      e,
-      p: await computeLevelProgress(e.userId, e.id),
-      minutes: minByEnrollment.get(e.id)?._sum.durationMinutes ?? 0,
-      sessions: minByEnrollment.get(e.id)?._count ?? 0,
-    })),
-  );
+  const progress = await computeLevelProgressMany(enrollments.map((e) => ({ userId: e.userId, enrollmentId: e.id })));
+  const rows = enrollments.map((e) => ({
+    e,
+    p: progress.get(e.id) ?? EMPTY_PROGRESS,
+    minutes: minByEnrollment.get(e.id)?._sum.durationMinutes ?? 0,
+    sessions: minByEnrollment.get(e.id)?._count ?? 0,
+  }));
   const sign = dir === "asc" ? 1 : -1;
   rows.sort((a, b) => {
     switch (sort) {

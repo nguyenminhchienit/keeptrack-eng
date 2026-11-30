@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getLearningContext } from "@/lib/dal/context";
-import { computeLevelProgress } from "@/features/tracking/progress";
+import { computeLevelProgressMany, EMPTY_PROGRESS } from "@/features/tracking/progress";
 import { parseJson } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/misc";
@@ -14,9 +14,10 @@ type Requirements = { minOverallPercent?: number; sections?: Record<string, numb
 export default async function MyLevelsPage() {
   const { user, enrollments, enrollment } = await getLearningContext();
 
+  const progress = await computeLevelProgressMany(enrollments.map((e) => ({ userId: user.id, enrollmentId: e.id })));
   const enrolled: EnrolledLevel[] = await Promise.all(
     enrollments.map(async (e) => {
-      const p = await computeLevelProgress(user.id, e.id);
+      const p = progress.get(e.id) ?? EMPTY_PROGRESS;
       const req = parseJson<Requirements>(e.level.completionRequirements, {});
       const min = req.minOverallPercent ?? 100;
       const sectionReqs = Object.entries(req.sections ?? {});

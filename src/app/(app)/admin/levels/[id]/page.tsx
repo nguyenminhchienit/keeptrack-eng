@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, LayoutTemplate, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/dal/context";
-import { computeLevelProgress } from "@/features/tracking/progress";
+import { computeLevelProgressMany, EMPTY_PROGRESS } from "@/features/tracking/progress";
 import { getTemplateOptions, toLevelFormValues } from "@/features/admin/queries";
 import { parseJson, percent } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +40,8 @@ export default async function AdminLevelDetailPage({ params }: { params: Promise
     db.englishLevel.findMany({ where: { deletedAt: null }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true } }),
   ]);
 
-  const progress = await Promise.all(level.enrollments.map(async (e) => ({ e, p: await computeLevelProgress(e.userId, e.id) })));
+  const progressMap = await computeLevelProgressMany(level.enrollments.map((e) => ({ userId: e.userId, enrollmentId: e.id })));
+  const progress = level.enrollments.map((e) => ({ e, p: progressMap.get(e.id) ?? EMPTY_PROGRESS }));
   const counted = progress.filter((x) => x.e.status !== "REVOKED");
   const avg = counted.length ? Math.round(counted.reduce((a, x) => a + x.p.overallPercent, 0) / counted.length) : 0;
   const completed = level.enrollments.filter((e) => e.status === "COMPLETED").length;

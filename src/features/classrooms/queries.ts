@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { SessionUser } from "@/lib/auth/session";
-import { computeLevelProgress, ATTENDED_STATUSES } from "@/features/tracking/progress";
+import { computeLevelProgressMany, ATTENDED_STATUSES } from "@/features/tracking/progress";
 import { shiftDateKey, todayKey } from "@/lib/dates";
 import { loadEnrollmentWithTemplate } from "@/lib/dal/context";
 import { loadDashboard } from "@/features/dashboard/queries";
@@ -22,47 +22,61 @@ export async function classroomFormOptions(user: SessionUser) {
 type ClassroomWithMembers = Prisma.ClassroomGetPayload<{ include: { members: { include: { user: { include: { profile: true } } } } } }>;
 
 /** Read-only progress of every member of a class, in the class level. */
+// Batched: a fixed number of queries per class, however many members it has.
 async function memberRows(classroom: ClassroomWithMembers, since: string) {
-  return Promise.all(
-    classroom.members.map(async (m) => {
-      const enrollment = await db.userLevelEnrollment.findUnique({ where: { userId_levelId: { userId: m.userId, levelId: classroom.levelId } } });
-      const inClass = { userId: m.userId, assignment: { classroomId: classroom.id } };
-      const [progress, minutes, group, hwTotal, hwDone, bookTotal, bookDone] = await Promise.all([
-        enrollment ? computeLevelProgress(m.userId, enrollment.id) : null,
-        enrollment
-          ? db.studySession.aggregate({ where: { userId: m.userId, enrollmentId: enrollment.id, localDate: { gte: since } }, _sum: { durationMinutes: true } })
-          : null,
-        db.classGroup.findFirst({ where: { userId: m.userId, classroomId: classroom.id }, include: { records: { select: { status: true } } } }),
-        db.homeworkTask.count({ where: inClass }),
-        db.homeworkTask.count({ where: { ...inClass, status: "COMPLETED" } }),
-        db.book.count({ where: { ...inClass, deletedAt: null } }),
-        db.book.count({ where: { ...inClass, deletedAt: null, status: "COMPLETED" } }),
-      ]);
-      const attended = group?.records.filter((r) => ATTENDED_STATUSES.includes(r.status)).length ?? 0;
-      return {
-        userId: m.userId,
-        name: m.user.profile?.fullName ?? m.user.email,
-        email: m.user.email,
-        avatarUrl: m.user.profile?.avatarUrl ?? null,
-        isActive: m.user.isActive,
-        mustChangePassword: m.user.mustChangePassword,
-        lastActiveAt: m.user.lastActiveAt?.toISOString() ?? null,
-        joinedAt: m.joinedAt.toISOString(),
-        enrollmentStatus: enrollment?.status ?? null,
-        overallPercent: progress?.overallPercent ?? 0,
-        completedCells: progress?.completedCells ?? 0,
-        totalCells: progress?.totalCells ?? 0,
-        sections: progress?.sections.map((s) => ({ key: s.key, type: s.type, title: s.title, completed: s.completed, total: s.total, percent: s.percent })) ?? [],
-        minutes30: minutes?._sum.durationMinutes ?? 0,
-        attended,
-        recorded: group?.records.length ?? 0,
-        totalSessions: group?.totalSessions ?? 0,
-        // Homework and books the teacher assigned to this class.
-        assignedTotal: hwTotal + bookTotal,
-        assignedDone: hwDone + bookDone,
-      };
-    }),
-  );
+  const userIds = classroom.members.map((m) => m.userId);
+  if (!userIds.length) return [];
+  const inClass = { userId: { in: userIds }, assignment: { classroomId: classroom.id } };
+  const enrollments = await db.userLevelEnrollment.findMany({ where: { userId: { in: userIds }, levelId: classroom.levelId } });
+  const enrollmentOf = new Map(enrollments.map((e) => [e.userId, e]));
+  const enrollmentIds = enrollments.map((e) => e.id);
+  const [progressMap, minutesRows, groups, homework, books] = await Promise.all([
+    computeLevelProgressMany(enrollments.map((e) => ({ userId: e.userId, enrollmentId: e.id }))),
+    enrollmentIds.length
+      ? db.studySession.groupBy({ by: ["enrollmentId"], where: { enrollmentId: { in: enrollmentIds }, localDate: { gte: since } }, _sum: { durationMinutes: true } })
+      : [],
+    db.classGroup.findMany({ where: { userId: { in: userIds }, classroomId: classroom.id }, include: { records: { select: { status: true } } } }),
+    db.homeworkTask.groupBy({ by: ["userId", "status"], where: inClass, _count: { _all: true } }),
+    db.book.groupBy({ by: ["userId", "status"], where: { ...inClass, deletedAt: null }, _count: { _all: true } }),
+  ]);
+  const minutesOf = new Map(minutesRows.map((r) => [r.enrollmentId, r._sum.durationMinutes ?? 0]));
+  const groupOf = new Map<string, (typeof groups)[number]>();
+  for (const g of groups) if (!groupOf.has(g.userId)) groupOf.set(g.userId, g);
+  const tally = (rows: { userId: string; status: string; _count: { _all: number } }[], userId: string) => {
+    const mine = rows.filter((r) => r.userId === userId);
+    return { total: mine.reduce((a, r) => a + r._count._all, 0), done: mine.filter((r) => r.status === "COMPLETED").reduce((a, r) => a + r._count._all, 0) };
+  };
+
+  return classroom.members.map((m) => {
+    const enrollment = enrollmentOf.get(m.userId) ?? null;
+    const progress = enrollment ? (progressMap.get(enrollment.id) ?? null) : null;
+    const group = groupOf.get(m.userId) ?? null;
+    const hw = tally(homework, m.userId);
+    const bk = tally(books, m.userId);
+    const attended = group?.records.filter((r) => ATTENDED_STATUSES.includes(r.status)).length ?? 0;
+    return {
+      userId: m.userId,
+      name: m.user.profile?.fullName ?? m.user.email,
+      email: m.user.email,
+      avatarUrl: m.user.profile?.avatarUrl ?? null,
+      isActive: m.user.isActive,
+      mustChangePassword: m.user.mustChangePassword,
+      lastActiveAt: m.user.lastActiveAt?.toISOString() ?? null,
+      joinedAt: m.joinedAt.toISOString(),
+      enrollmentStatus: enrollment?.status ?? null,
+      overallPercent: progress?.overallPercent ?? 0,
+      completedCells: progress?.completedCells ?? 0,
+      totalCells: progress?.totalCells ?? 0,
+      sections: progress?.sections.map((s) => ({ key: s.key, type: s.type, title: s.title, completed: s.completed, total: s.total, percent: s.percent })) ?? [],
+      minutes30: enrollment ? (minutesOf.get(enrollment.id) ?? 0) : 0,
+      attended,
+      recorded: group?.records.length ?? 0,
+      totalSessions: group?.totalSessions ?? 0,
+      // Homework and books the teacher assigned to this class.
+      assignedTotal: hw.total + bk.total,
+      assignedDone: hw.done + bk.done,
+    };
+  });
 }
 export type MemberProgressRow = Awaited<ReturnType<typeof memberRows>>[number];
 
