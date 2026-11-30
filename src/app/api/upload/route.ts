@@ -7,12 +7,17 @@ import { getSessionUser, type SessionUser } from "@/lib/auth/session";
 import { UPLOAD_KINDS, isUploadKind, resolveUploadType, type UploadKind } from "@/lib/upload-kinds";
 
 // Two storage modes:
-// - Vercel Blob (BLOB_READ_WRITE_TOKEN set, i.e. on Vercel): the browser uploads straight to
+// - Vercel Blob (a read-write token is set, i.e. on Vercel): the browser uploads straight to
 //   Blob storage; this route only authorizes the upload and issues a short-lived token.
 //   Going direct also avoids Vercel's ~4.5 MB request-body limit on serverless functions.
 // - Local disk (development): files land in public/uploads/<kind>/<uuid>.<ext>.
 // Filenames are random UUIDs either way; the original name is never used.
-const blobEnabled = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+//
+// The store must be *public* (learners open files by URL) and connected with a read-write
+// token. Its env prefix is BLOB by default; FILES is accepted too, for a project that already
+// has another (private) store using the BLOB_ names.
+const blobToken = () => process.env.BLOB_READ_WRITE_TOKEN || process.env.FILES_READ_WRITE_TOKEN || "";
+const blobEnabled = () => Boolean(blobToken());
 
 /** Tells the upload button which mode to use. */
 export function GET() {
@@ -40,6 +45,7 @@ async function blobUpload(req: Request, user: SessionUser | null) {
     const result = await handleUpload({
       body,
       request: req,
+      token: blobToken(),
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const denied = checkAccess(user, clientPayload);
         if (denied) throw new Error(denied.error);
