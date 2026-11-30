@@ -150,13 +150,6 @@ export function LevelFormDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
               <span>
-                <span className="font-medium">Open enrollment</span>
-                <span className="block text-xs text-muted-foreground">Users can enroll themselves (prerequisites still apply)</span>
-              </span>
-              <Switch checked={v.openEnrollment} onCheckedChange={(c) => set("openEnrollment", c)} />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
-              <span>
                 <span className="font-medium">Default level</span>
                 <span className="block text-xs text-muted-foreground">New users are enrolled here automatically</span>
               </span>

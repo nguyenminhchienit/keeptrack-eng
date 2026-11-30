@@ -12,12 +12,12 @@ import { useAction } from "@/hooks/use-action";
 import { BOOK_STATUSES, BOOK_STATUS_LABELS, type BookStatus } from "@/lib/constants";
 import { formatDateKey } from "@/lib/dates";
 import { percent } from "@/lib/utils";
-import { addReadingNoteAction, createBookAction, deleteBookAction, deleteReadingNoteAction, logReadingAction, updateBookAction } from "@/features/books/actions";
+import { addReadingNoteAction, deleteBookAction, deleteReadingNoteAction, logReadingAction, updateBookAction } from "@/features/books/actions";
 import type { BookRow } from "@/features/books/queries";
 
+/** The book open in the dialog. Learners don't add books — teachers assign them. */
 export interface BookDraft {
-  book?: BookRow;
-  slotNumber?: number | null;
+  book: BookRow;
 }
 
 export function BookCover({ book, className = "" }: { book: Pick<BookRow, "title" | "coverUrl" | "author">; className?: string }) {
@@ -52,7 +52,7 @@ export function BookDialog({
   return (
     <Dialog open={!!draft} onOpenChange={(o) => !o && onClose()}>
       <DialogContent wide>
-        {draft && <BookBody key={draft.book?.id ?? `new-${draft.slotNumber ?? ""}`} draft={draft} onClose={onClose} slotCount={slotCount} takenSlots={takenSlots} today={today} />}
+        {draft && <BookBody key={draft.book.id} draft={draft} onClose={onClose} slotCount={slotCount} takenSlots={takenSlots} today={today} />}
       </DialogContent>
     </Dialog>
   );
@@ -63,38 +63,34 @@ function BookBody({ draft, onClose, slotCount, takenSlots, today }: { draft: Boo
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{book ? book.title : "Add a book"}</DialogTitle>
+        <DialogTitle>{book.title}</DialogTitle>
       </DialogHeader>
-      {book ? (
-        <Tabs defaultValue="details">
-          <TabsList>
-            <TabsTrigger value="details">Details</TabsTrigger>
-            <TabsTrigger value="progress">Progress</TabsTrigger>
-            <TabsTrigger value="notes">Notes ({book.notes.length})</TabsTrigger>
-          </TabsList>
-          <TabsContent value="details">
-            {book.assigned && (
-              <div className="mb-4 rounded-2xl border bg-muted/40 p-3 text-xs text-muted-foreground">
-                <p className="flex items-center gap-1.5 font-medium text-foreground">
-                  <School className="size-3.5" /> Assigned by {book.assigned.teacher} · {book.assigned.className}
-                </p>
-                <p className="mt-1">
-                  {book.assigned.dueDate ? `Finish by ${formatDateKey(book.assigned.dueDate, "MMM d")}. ` : ""}Title, author and pages come from your teacher; update your status and pages read as you go.
-                </p>
-              </div>
-            )}
-            <DetailsForm book={book} slotNumber={book.slotNumber} onClose={onClose} slotCount={slotCount} takenSlots={takenSlots} today={today} />
-          </TabsContent>
-          <TabsContent value="progress">
-            <ProgressPanel book={book} />
-          </TabsContent>
-          <TabsContent value="notes">
-            <NotesPanel book={book} />
-          </TabsContent>
-        </Tabs>
-      ) : (
-        <DetailsForm slotNumber={draft.slotNumber ?? null} onClose={onClose} slotCount={slotCount} takenSlots={takenSlots} today={today} />
-      )}
+      <Tabs defaultValue="details">
+        <TabsList>
+          <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="progress">Progress</TabsTrigger>
+          <TabsTrigger value="notes">Notes ({book.notes.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="details">
+          {book.assigned && (
+            <div className="mb-4 rounded-2xl border bg-muted/40 p-3 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5 font-medium text-foreground">
+                <School className="size-3.5" /> Assigned by {book.assigned.teacher} · {book.assigned.className}
+              </p>
+              <p className="mt-1">
+                {book.assigned.dueDate ? `Finish by ${formatDateKey(book.assigned.dueDate, "MMM d")}. ` : ""}Title, author and pages come from your teacher; update your status and pages read as you go.
+              </p>
+            </div>
+          )}
+          <DetailsForm book={book} slotNumber={book.slotNumber} onClose={onClose} slotCount={slotCount} takenSlots={takenSlots} today={today} />
+        </TabsContent>
+        <TabsContent value="progress">
+          <ProgressPanel book={book} />
+        </TabsContent>
+        <TabsContent value="notes">
+          <NotesPanel book={book} />
+        </TabsContent>
+      </Tabs>
     </>
   );
 }
@@ -107,7 +103,7 @@ function DetailsForm({
   takenSlots,
   today,
 }: {
-  book?: BookRow;
+  book: BookRow;
   slotNumber: number | null;
   onClose: () => void;
   slotCount: number;
@@ -144,8 +140,7 @@ function DetailsForm({
       slotNumber: slot ? Number(slot) : null,
       completedDate: status === "COMPLETED" ? date : null,
     };
-    if (book) void run(() => updateBookAction(book.id, payload), { onSuccess: onClose });
-    else void run(() => createBookAction(payload), { onSuccess: onClose });
+    void run(() => updateBookAction(book.id, payload), { onSuccess: onClose });
   };
 
   return (
@@ -239,7 +234,7 @@ function DetailsForm({
           <span />
         )}
         <Button type="submit" loading={pending}>
-          {book ? "Save" : "Add book"}
+          Save
         </Button>
       </DialogFooter>
     </form>

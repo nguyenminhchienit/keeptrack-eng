@@ -23,34 +23,6 @@ export async function switchLevelAction(enrollmentId: string) {
   });
 }
 
-/** Self-enrollment for levels the administrator has opened, respecting prerequisites. */
-export async function selfEnrollAction(levelId: string) {
-  return runAction(async () => {
-    const user = await requireUserAction();
-    const level = await db.englishLevel.findFirst({ where: { id: levelId, deletedAt: null } });
-    if (!level || level.status !== "ACTIVE") throw new ActionError("This level is not available.");
-    if (!level.openEnrollment) throw new ActionError("Ask an administrator to grant you access to this level.");
-    if (!level.publishedVersionId) throw new ActionError("This level has no published tracking sheet yet.");
-    if (level.prerequisiteLevelId) {
-      const prereq = await db.userLevelEnrollment.findUnique({
-        where: { userId_levelId: { userId: user.id, levelId: level.prerequisiteLevelId } },
-        include: { level: true },
-      });
-      if (!prereq || prereq.status !== "COMPLETED") {
-        const p = await db.englishLevel.findUnique({ where: { id: level.prerequisiteLevelId } });
-        throw new ActionError(`Complete ${p?.name ?? "the prerequisite level"} first.`);
-      }
-    }
-    const existing = await db.userLevelEnrollment.findUnique({ where: { userId_levelId: { userId: user.id, levelId } } });
-    if (existing?.status === "REVOKED") throw new ActionError("Your access to this level was removed by an administrator. Contact them to restore it.");
-    if (existing) throw new ActionError("You are already enrolled in this level.");
-    const enrollment = await db.userLevelEnrollment.create({ data: { userId: user.id, levelId, templateVersionId: level.publishedVersionId } });
-    await db.profile.update({ where: { userId: user.id }, data: { currentEnrollmentId: enrollment.id } });
-    await notify(user.id, { type: "LEVEL", title: `Enrolled in ${level.name}`, body: "Your new Keep-Track Sheet is ready.", href: "/sheet" });
-    revalidatePath("/", "layout");
-  }, "Enrolled successfully.");
-}
-
 /** Mark the current level completed when its completion requirements are met. */
 export async function completeLevelAction(enrollmentId: string) {
   return runAction(async () => {

@@ -90,7 +90,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                   </TD>
                   <TD className="hidden text-xs text-muted-foreground sm:table-cell">{u.lastActiveAt ? formatDistanceToNow(u.lastActiveAt, { addSuffix: true }) : "Never"}</TD>
                   <TD>
-                    <UserRowActions userId={u.id} isActive={u.isActive} role={u.role} isSelf={u.id === admin.id} />
+                    <UserRowActions userId={u.id} email={u.email} isActive={u.isActive} role={u.role} isSelf={u.id === admin.id} />
                   </TD>
                 </TR>
               ))}

@@ -17,10 +17,10 @@ export default async function HomeworkPage() {
       <EmptyState
         icon={GraduationCap}
         title="No English level selected"
-        description="Enroll in a level to manage its homework and units."
+        description="Your teacher adds you to a class and its level. Its homework and units will show up here."
         action={
           <Button asChild>
-            <Link href="/levels">Browse levels</Link>
+            <Link href="/levels">My levels</Link>
           </Button>
         }
       />

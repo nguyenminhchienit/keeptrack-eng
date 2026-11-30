@@ -160,7 +160,7 @@ export function TaskBoard({ tasks, today, unitLabel, onOpen, onStatus }: TaskVie
   );
 }
 
-export function TaskCalendar({ tasks, today, onOpen, onCreateOn }: { tasks: HomeworkTaskRow[]; today: string; onOpen: (t: HomeworkTaskRow) => void; onCreateOn: (date: string) => void }) {
+export function TaskCalendar({ tasks, today, onOpen }: { tasks: HomeworkTaskRow[]; today: string; onOpen: (t: HomeworkTaskRow) => void }) {
   const [month, setMonth] = useState(() => startOfMonth(parseISO(today)));
   const days = useMemo(() => eachDayOfInterval({ start: startOfWeek(month, { weekStartsOn: 1 }), end: endOfWeek(endOfMonth(month), { weekStartsOn: 1 }) }), [month]);
   const byDate = useMemo(() => {
@@ -195,21 +195,14 @@ export function TaskCalendar({ tasks, today, onOpen, onCreateOn }: { tasks: Home
           const key = format(d, "yyyy-MM-dd");
           const items = byDate.get(key) ?? [];
           return (
-            <div
-              key={key}
-              onClick={() => onCreateOn(key)}
-              className={cn("min-h-16 cursor-pointer bg-card p-1 transition hover:bg-accent/50 sm:min-h-24", !isSameMonth(d, month) && "bg-muted/30 text-muted-foreground")}
-            >
+            <div key={key} className={cn("min-h-16 bg-card p-1 sm:min-h-24", !isSameMonth(d, month) && "bg-muted/30 text-muted-foreground")}>
               <span className={cn("inline-flex size-5 items-center justify-center rounded-full text-[11px]", key === today && "bg-primary font-semibold text-primary-foreground")}>{d.getDate()}</span>
               <div className="mt-0.5 space-y-0.5">
                 {items.slice(0, 3).map((t) => (
                   <button
                     type="button"
                     key={t.id}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpen(t);
-                    }}
+                    onClick={() => onOpen(t)}
                     title={t.title}
                     className={cn(
                       "block w-full cursor-pointer truncate rounded px-1 py-0.5 text-left text-[10px] font-medium sm:text-[11px]",

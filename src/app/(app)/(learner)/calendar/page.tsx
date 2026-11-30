@@ -20,10 +20,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <EmptyState
         icon={GraduationCap}
         title="No English level selected"
-        description="Enroll in a level to see your study calendar."
+        description="Your teacher adds you to a class and its level. Your study calendar will show up here."
         action={
           <Button asChild>
-            <Link href="/levels">Browse levels</Link>
+            <Link href="/levels">My levels</Link>
           </Button>
         }
       />

@@ -19,7 +19,7 @@ import {
   saveTrackingCellAction,
   saveUnitAction,
 } from "@/features/tracking/actions";
-import { assignBookSlotAction, createBookAction, updateBookAction } from "@/features/books/actions";
+import { assignBookSlotAction, updateBookAction } from "@/features/books/actions";
 
 export interface SheetOptions {
   collections: { id: string; name: string }[];
@@ -236,8 +236,9 @@ function UnitForm({ cell, today, onClose }: Props) {
 // ── Book ───────────────────────────────────────────────────
 function BookForm({ cell, today, options, onClose }: Props) {
   const { pending, run } = useAction();
+  // An empty cell takes a book from the library (books come from the teacher);
+  // learners don't add new books themselves.
   const existing = !!cell.refId;
-  const [mode, setMode] = useState<"new" | "library">("new");
   const [libraryId, setLibraryId] = useState(options.libraryBooks[0]?.id ?? "");
   const [title, setTitle] = useState(cell.title ?? "");
   const [author, setAuthor] = useState((cell.meta.author as string) ?? "");
@@ -253,7 +254,7 @@ function BookForm({ cell, today, options, onClose }: Props) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!existing && mode === "library") {
+    if (!existing) {
       if (!libraryId) return;
       void run(() => assignBookSlotAction(libraryId, cell.position), { onSuccess: onClose });
       return;
@@ -268,29 +269,16 @@ function BookForm({ cell, today, options, onClose }: Props) {
       slotNumber: cell.position,
       completedDate: status === "COMPLETED" ? date : null,
     };
-    if (existing) void run(() => updateBookAction(cell.refId!, payload), { onSuccess: onClose });
-    else void run(() => createBookAction(payload), { onSuccess: onClose });
+    void run(() => updateBookAction(cell.refId!, payload), { onSuccess: onClose });
   };
 
   const pct = totalPages ? Math.round((Number(currentPage || 0) / Number(totalPages)) * 100) : null;
   return (
     <form className="space-y-4" onSubmit={submit}>
-      {!existing && options.libraryBooks.length > 0 && (
-        <div className="grid grid-cols-2 gap-2">
-          {(["new", "library"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMode(m)}
-              className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium ${mode === m ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent"}`}
-            >
-              {m === "new" ? "Add new book" : "From my library"}
-            </button>
-          ))}
-        </div>
-      )}
-      {!existing && mode === "library" ? (
-        <Field label="Book" htmlFor="lib-book">
+      {!existing && !options.libraryBooks.length ? (
+        <p className="rounded-lg bg-muted/60 px-3 py-3 text-sm text-muted-foreground">No books in your library yet. Books your teacher assigns to your class appear here, ready to place on the sheet.</p>
+      ) : !existing ? (
+        <Field label="Book from your library" htmlFor="lib-book">
           <NativeSelect id="lib-book" value={libraryId} onChange={(e) => setLibraryId(e.target.value)}>
             {options.libraryBooks.map((b) => (
               <option key={b.id} value={b.id}>
@@ -349,7 +337,7 @@ function BookForm({ cell, today, options, onClose }: Props) {
         ) : (
           <span />
         )}
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} disabled={!existing && !libraryId}>
           Save
         </Button>
       </DialogFooter>

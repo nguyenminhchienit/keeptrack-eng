@@ -18,10 +18,10 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <EmptyState
         icon={GraduationCap}
         title="No English level selected"
-        description="Enroll in a level to track class attendance."
+        description="Your teacher adds you to a class and its level. Your class attendance will show up here."
         action={
           <Button asChild>
-            <Link href="/levels">Browse levels</Link>
+            <Link href="/levels">My levels</Link>
           </Button>
         }
       />

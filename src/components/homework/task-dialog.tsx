@@ -9,52 +9,45 @@ import { Field, NativeSelect } from "@/components/ui/misc";
 import { useAction } from "@/hooks/use-action";
 import { formatDateKey } from "@/lib/dates";
 import { PRIORITIES, TASK_STATUSES, TASK_STATUS_LABELS, type Priority, type TaskStatus } from "@/lib/constants";
-import { createTaskAction, deleteTaskAction, updateTaskAction } from "@/features/homework/actions";
+import { deleteTaskAction, updateTaskAction } from "@/features/homework/actions";
 import type { HomeworkCourse, HomeworkTaskRow } from "@/features/homework/queries";
-
-export interface TaskDraft {
-  task?: HomeworkTaskRow;
-  dueDate?: string;
-  unitId?: string;
-  status?: TaskStatus;
-}
 
 export const PRIORITY_LABELS: Record<Priority, string> = { LOW: "Low", MEDIUM: "Medium", HIGH: "High" };
 
+/** Opens an existing task. Learners don't create homework — their teacher assigns it. */
 export function TaskDialog({
-  draft,
+  task,
   onClose,
   courses,
   materials,
 }: {
-  draft: TaskDraft | null;
+  task: HomeworkTaskRow | null;
   onClose: () => void;
   courses: HomeworkCourse[];
   materials: { id: string; title: string }[];
 }) {
   return (
-    <Dialog open={!!draft} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>{draft && <TaskForm key={draft.task?.id ?? "new"} draft={draft} onClose={onClose} courses={courses} materials={materials} />}</DialogContent>
+    <Dialog open={!!task} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>{task && <TaskForm key={task.id} t={task} onClose={onClose} courses={courses} materials={materials} />}</DialogContent>
     </Dialog>
   );
 }
 
-function TaskForm({ draft, onClose, courses, materials }: { draft: TaskDraft; onClose: () => void; courses: HomeworkCourse[]; materials: { id: string; title: string }[] }) {
-  const t = draft.task;
+function TaskForm({ t, onClose, courses, materials }: { t: HomeworkTaskRow; onClose: () => void; courses: HomeworkCourse[]; materials: { id: string; title: string }[] }) {
   const { pending, run } = useAction();
-  const initialUnit = t?.unitId ?? draft.unitId ?? "";
+  const initialUnit = t.unitId ?? "";
   const initialCourse = courses.find((c) => c.units.some((u) => u.id === initialUnit))?.id ?? "";
-  const [title, setTitle] = useState(t?.title ?? "");
-  const [description, setDescription] = useState(t?.description ?? "");
-  const [status, setStatus] = useState<TaskStatus>((t?.status as TaskStatus) ?? draft.status ?? "TODO");
-  const [priority, setPriority] = useState<Priority>((t?.priority as Priority) ?? "MEDIUM");
-  const [dueDate, setDueDate] = useState(t?.dueDate ?? draft.dueDate ?? "");
+  const [title, setTitle] = useState(t.title);
+  const [description, setDescription] = useState(t.description ?? "");
+  const [status, setStatus] = useState<TaskStatus>(t.status as TaskStatus);
+  const [priority, setPriority] = useState<Priority>(t.priority as Priority);
+  const [dueDate, setDueDate] = useState(t.dueDate ?? "");
   const [courseId, setCourseId] = useState(initialCourse);
   const [unitId, setUnitId] = useState(initialUnit);
-  const [lessonId, setLessonId] = useState(t?.lessonId ?? "");
-  const [materialId, setMaterialId] = useState(t?.materialId ?? "");
+  const [lessonId, setLessonId] = useState(t.lessonId ?? "");
+  const [materialId, setMaterialId] = useState(t.materialId ?? "");
   // Assigned by a teacher: only the status and the unit link are the learner's to change.
-  const locked = !!t?.assigned;
+  const locked = !!t.assigned;
 
   const units = useMemo(() => courses.find((c) => c.id === courseId)?.units ?? [], [courses, courseId]);
   const lessons = useMemo(() => units.find((u) => u.id === unitId)?.lessons ?? [], [units, unitId]);
@@ -68,17 +61,16 @@ function TaskForm({ draft, onClose, courses, materials }: { draft: TaskDraft; on
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const payload = { title, description, status, priority, dueDate, unitId, lessonId, materialId };
-    if (t) void run(() => updateTaskAction(t.id, payload), { onSuccess: onClose });
-    else void run(() => createTaskAction(payload), { onSuccess: onClose });
+    void run(() => updateTaskAction(t.id, payload), { onSuccess: onClose });
   };
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{locked ? "Homework from your teacher" : t ? "Edit task" : "New homework task"}</DialogTitle>
+        <DialogTitle>{locked ? "Homework from your teacher" : "Edit task"}</DialogTitle>
       </DialogHeader>
       <form className="space-y-4" onSubmit={submit}>
-        {locked && t?.assigned ? (
+        {locked && t.assigned ? (
           <div className="space-y-2 rounded-2xl border bg-muted/40 p-4">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <School className="size-3.5" /> {t.assigned.teacher} · {t.assigned.className}
@@ -177,7 +169,7 @@ function TaskForm({ draft, onClose, courses, materials }: { draft: TaskDraft; on
         </Field>
         )}
         <DialogFooter className="sm:justify-between">
-          {t && !locked ? (
+          {!locked ? (
             <ConfirmDialog
               trigger={
                 <Button type="button" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
@@ -193,7 +185,7 @@ function TaskForm({ draft, onClose, courses, materials }: { draft: TaskDraft; on
             <span />
           )}
           <Button type="submit" loading={pending}>
-            {t ? "Save" : "Create task"}
+            Save
           </Button>
         </DialogFooter>
       </form>

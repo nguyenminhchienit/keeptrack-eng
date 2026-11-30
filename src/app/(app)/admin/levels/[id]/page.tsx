@@ -64,7 +64,6 @@ export default async function AdminLevelDetailPage({ params }: { params: Promise
           <div className="flex items-center gap-2">
             <Badge variant={statusVariant(level.status)}>{level.status.toLowerCase()}</Badge>
             {level.isDefault && <Badge variant="warning">Default</Badge>}
-            <Badge variant={level.openEnrollment ? "default" : "outline"}>{level.openEnrollment ? "Open enrollment" : "Admin assigned"}</Badge>
           </div>
         }
         title={`${level.code} · ${level.name}`}

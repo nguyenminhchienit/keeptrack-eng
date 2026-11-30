@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, CheckCircle2, GraduationCap, Lock, Sheet, Sparkles, Trophy } from "lucide-react";
+import { ArrowRight, CheckCircle2, GraduationCap, Lock, Sheet, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/misc";
 import { Progress } from "@/components/ui/primitives";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { useAction } from "@/hooks/use-action";
-import { completeLevelAction, selfEnrollAction, switchLevelAction } from "@/features/levels/actions";
+import { completeLevelAction, switchLevelAction } from "@/features/levels/actions";
 import { cn } from "@/lib/utils";
 
 export interface EnrolledLevel {
@@ -27,16 +27,6 @@ export interface EnrolledLevel {
   sections: { key: string; title: string; completed: number; total: number; percent: number }[];
   canComplete: boolean;
   requirementText: string;
-}
-
-export interface AvailableLevel {
-  id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  objectives: string[];
-  state: "open" | "locked-prereq" | "admin" | "revoked" | "unpublished";
-  prerequisite: string | null;
 }
 
 export function CurrentLevelCard({ level }: { level: EnrolledLevel }) {
@@ -164,65 +154,12 @@ export function EnrolledLevelsGrid({ levels }: { levels: EnrolledLevel[] }) {
   );
 }
 
-const STATE_COPY: Record<AvailableLevel["state"], string> = {
-  open: "Open for enrollment",
-  "locked-prereq": "Prerequisite required",
-  admin: "Assigned by an administrator",
-  revoked: "Access removed by an administrator",
-  unpublished: "Coming soon",
-};
-
-export function AvailableLevelsGrid({ levels }: { levels: AvailableLevel[] }) {
-  const router = useRouter();
-  const { pending, run } = useAction();
-  return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {levels.map((l) => (
-        <div key={l.id} className="flex flex-col rounded-xl border bg-card p-4">
-          <div className="flex items-center gap-2.5">
-            <span className={cn("flex size-9 items-center justify-center rounded-lg text-xs font-bold", l.state === "open" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{l.code}</span>
-            <div className="min-w-0">
-              <p className="font-medium">{l.name}</p>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                {l.state !== "open" && <Lock className="size-3" />}
-                {STATE_COPY[l.state]}
-                {l.state === "locked-prereq" && l.prerequisite ? ` — complete ${l.prerequisite} first` : ""}
-              </p>
-            </div>
-          </div>
-          {l.description && <p className="mt-3 text-sm text-muted-foreground">{l.description}</p>}
-          {l.objectives.length > 0 && (
-            <ul className="mt-3 space-y-1 text-xs">
-              {l.objectives.slice(0, 4).map((o) => (
-                <li key={o} className="flex items-start gap-1.5">
-                  <Check className="mt-0.5 size-3 shrink-0 text-primary" /> {o}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-auto pt-4">
-            {l.state === "open" ? (
-              <Button size="sm" className="w-full" loading={pending} onClick={() => void run(() => selfEnrollAction(l.id), { onSuccess: () => router.refresh() })}>
-                <Sparkles /> Enroll in {l.code}
-              </Button>
-            ) : (
-              <Button size="sm" variant="outline" className="w-full" disabled>
-                <Lock /> {l.state === "locked-prereq" ? "Locked" : "Not available"}
-              </Button>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function NoLevelsState() {
   return (
     <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
       <GraduationCap className="size-8 text-muted-foreground" />
       <p className="text-sm font-medium">You are not enrolled in any level yet</p>
-      <p className="text-xs text-muted-foreground">Enroll in an open level below or ask your administrator for access.</p>
+      <p className="text-xs text-muted-foreground">Your teacher adds you to a class, which gives you access to its level.</p>
     </div>
   );
 }

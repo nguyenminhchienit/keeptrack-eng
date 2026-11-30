@@ -16,10 +16,10 @@ export default async function SheetPage() {
       <EmptyState
         icon={GraduationCap}
         title="No English level selected"
-        description="Enroll in a level to get your Keep-Track Sheet."
+        description="Your teacher adds you to a class and its level. Your Keep-Track Sheet will show up here."
         action={
           <Button asChild>
-            <Link href="/levels">Browse levels</Link>
+            <Link href="/levels">My levels</Link>
           </Button>
         }
       />

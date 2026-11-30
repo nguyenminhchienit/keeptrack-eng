@@ -8,7 +8,8 @@ import { audit, requireAdminAction } from "@/lib/dal/context";
 import { notify } from "@/features/notifications/service";
 import { createAccount, resetToTempPassword } from "@/features/accounts/service";
 
-// Admins manage accounts and level access only. Personal study records are never modified here.
+// Admins manage accounts and level access. Personal study records are never edited here —
+// only removed as a whole when an account is deleted.
 
 function revalidateUsers(userId?: string) {
   revalidatePath("/admin/users");
@@ -80,6 +81,50 @@ export async function resetUserPasswordAction(userId: string) {
     revalidateUsers(userId);
     return { email: user.email, tempPassword };
   }, "Temporary password issued.");
+}
+
+/** Change a user's sign-in email. The admin vouches for the new address, so it counts as verified. */
+export async function updateUserEmailAction(userId: string, email: string) {
+  return runAction(async () => {
+    const admin = await requireAdminAction();
+    const next = z.string().trim().toLowerCase().email("Enter a valid email").max(254).parse(email);
+    const user = await db.user.findUnique({ where: { id: userId } });
+    if (!user) throw new ActionError("User not found.");
+    if (next === user.email) throw new ActionError("That is already this account's email.");
+    if (await db.user.findUnique({ where: { email: next } })) throw new ActionError("Another account already uses this email.");
+    await db.$transaction([
+      db.user.update({ where: { id: userId }, data: { email: next, emailVerifiedAt: new Date() } }),
+      // Verification / reset links were sent to the old address — they must not work any more.
+      db.authToken.deleteMany({ where: { userId } }),
+    ]);
+    await notify(userId, { type: "SYSTEM", title: "Your sign-in email was changed", body: `An administrator changed your sign-in email to ${next}.`, href: "/settings" });
+    await audit(admin.id, "user.email.update", "User", userId, { from: user.email, to: next });
+    revalidateUsers(userId);
+  }, "Email updated.");
+}
+
+/**
+ * Permanently delete an account and everything it owns (study records, enrollments, sessions…),
+ * via the schema's cascading foreign keys. The caller must type the account's email to confirm.
+ */
+export async function deleteUserAction(userId: string, confirmEmail: string) {
+  return runAction(async () => {
+    const admin = await requireAdminAction();
+    if (userId === admin.id) throw new ActionError("You cannot delete your own account.");
+    const user = await db.user.findUnique({ where: { id: userId }, include: { _count: { select: { taughtClassrooms: true } } } });
+    if (!user) throw new ActionError("User not found.");
+    if (confirmEmail.trim().toLowerCase() !== user.email) throw new ActionError("Type the account's email exactly to confirm.");
+    if (user.role === "ADMIN" && user.isActive) {
+      const admins = await db.user.count({ where: { role: "ADMIN", isActive: true } });
+      if (admins <= 1) throw new ActionError("At least one active administrator is required.");
+    }
+    if (user._count.taughtClassrooms > 0) {
+      throw new ActionError(`This teacher still teaches ${user._count.taughtClassrooms} class(es). Give them another teacher or delete them first.`);
+    }
+    await db.user.delete({ where: { id: userId } });
+    await audit(admin.id, "user.delete", "User", userId, { email: user.email, role: user.role });
+    revalidateUsers();
+  }, "Account deleted.");
 }
 
 // ── Enrollments ─────────────────────────────────────────────

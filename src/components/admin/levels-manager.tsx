@@ -53,7 +53,6 @@ export function LevelsManager({ rows, templates }: { rows: LevelRow[]; templates
                 <TH>Level</TH>
                 <TH>Status</TH>
                 <TH className="hidden md:table-cell">Template</TH>
-                <TH className="hidden sm:table-cell">Enrollment</TH>
                 <TH className="text-right">Users</TH>
                 <TH className="w-10" />
               </TR>
@@ -89,9 +88,6 @@ export function LevelsManager({ rows, templates }: { rows: LevelRow[]; templates
                       ) : (
                         <span className="text-xs text-muted-foreground">None</span>
                       )}
-                    </TD>
-                    <TD className="hidden sm:table-cell">
-                      <Badge variant={l.openEnrollment ? "default" : "outline"}>{l.openEnrollment ? "Open" : "Admin assigned"}</Badge>
                     </TD>
                     <TD className="text-right tabular-nums">
                       {r.enrolled}

@@ -50,20 +50,8 @@ function completionFields(data: z.infer<typeof bookSchema>, timezone: string, pr
   };
 }
 
-export async function createBookAction(input: BookInput) {
-  return runAction(async () => {
-    const { user, enrollment, timezone } = await requireEnrollmentAction();
-    const data = bookSchema.parse(input);
-    await assertSlotAvailable(enrollment.id, enrollment.templateVersionId, data.slotNumber);
-    const { completedDate: _c, ...rest } = data;
-    void _c;
-    const book = await db.book.create({
-      data: { ...rest, ...completionFields(data, timezone), userId: user.id, enrollmentId: enrollment.id },
-    });
-    revalidateBooks();
-    return book.id;
-  }, "Book added.");
-}
+// Learners don't add books: teachers assign them (src/features/assignments), and ticking a
+// Books cell on the Keep-Track Sheet records a placeholder book for that cell.
 
 export async function updateBookAction(id: string, input: BookInput) {
   return runAction(async () => {

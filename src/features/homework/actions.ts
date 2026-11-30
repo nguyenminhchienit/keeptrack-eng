@@ -17,12 +17,6 @@ function revalidateHomework() {
   revalidatePath("/dashboard");
 }
 
-async function ownCourse(userId: string, enrollmentId: string, courseId: string) {
-  const course = await db.course.findFirst({ where: { id: courseId, userId, enrollmentId, deletedAt: null } });
-  if (!course) throw new ActionError("Course not found.");
-  return course;
-}
-
 async function ownUnit(userId: string, enrollmentId: string, unitId: string) {
   const unit = await db.courseUnit.findFirst({ where: { id: unitId, course: { userId, enrollmentId, deletedAt: null } }, include: { course: true } });
   if (!unit) throw new ActionError("Unit not found.");
@@ -35,94 +29,13 @@ async function ownLesson(userId: string, enrollmentId: string, lessonId: string)
   return lesson;
 }
 
-// ── Courses ────────────────────────────────────────────────
-
-const courseSchema = z.object({ title: z.string().trim().min(1, "Title is required").max(200), description: optText(2000) });
-
-export async function createCourseAction(input: z.input<typeof courseSchema>) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const data = courseSchema.parse(input);
-    const course = await db.course.create({ data: { ...data, userId: user.id, enrollmentId: enrollment.id } });
-    revalidateHomework();
-    return course.id;
-  }, "Course created.");
-}
-
-export async function updateCourseAction(id: string, input: z.input<typeof courseSchema>) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const course = await ownCourse(user.id, enrollment.id, id);
-    const data = courseSchema.parse(input);
-    await db.course.update({ where: { id: course.id }, data });
-    revalidateHomework();
-  }, "Course updated.");
-}
-
-export async function deleteCourseAction(id: string) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const course = await ownCourse(user.id, enrollment.id, id);
-    if (course.trackingSectionKey) throw new ActionError("This course is linked to your Keep-Track Sheet and cannot be deleted.");
-    await db.course.update({ where: { id: course.id }, data: { deletedAt: new Date() } });
-    // Tasks of a deleted course are hidden with it (they reference its units).
-    revalidateHomework();
-  }, "Course deleted.");
-}
-
-// ── Units ──────────────────────────────────────────────────
-
-const unitSchema = z.object({ courseId: z.string().uuid(), title: z.string().trim().min(1, "Title is required").max(200), description: optText(2000) });
-
-export async function createUnitAction(input: z.input<typeof unitSchema>) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const data = unitSchema.parse(input);
-    const course = await ownCourse(user.id, enrollment.id, data.courseId);
-    const max = await db.courseUnit.aggregate({ where: { courseId: course.id }, _max: { number: true } });
-    const unit = await db.courseUnit.create({ data: { courseId: course.id, number: (max._max.number ?? 0) + 1, title: data.title, description: data.description } });
-    revalidateHomework();
-    return unit.id;
-  }, "Unit added.");
-}
-
-export async function deleteUnitAction(id: string) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const unit = await ownUnit(user.id, enrollment.id, id);
-    if (unit.course.trackingSectionKey) throw new ActionError("Units linked to your Keep-Track Sheet cannot be deleted. Edit them instead.");
-    await db.courseUnit.delete({ where: { id: unit.id } });
-    revalidateHomework();
-  }, "Unit deleted.");
-}
+// Learners don't create homework, courses, units or lessons: teachers assign homework
+// (src/features/assignments) and the Keep-Track Sheet creates the course and its units.
 
 // Unit edits (title, description, status, completion date, notes) go through
 // saveUnitAction in src/features/tracking/actions.ts so the sheet grid stays in sync.
 
 // ── Lessons ────────────────────────────────────────────────
-
-const lessonSchema = z.object({ title: z.string().trim().min(1, "Title is required").max(200), description: optText(2000) });
-
-export async function createLessonAction(unitId: string, input: z.input<typeof lessonSchema>) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const unit = await ownUnit(user.id, enrollment.id, unitId);
-    const data = lessonSchema.parse(input);
-    const max = await db.lesson.aggregate({ where: { unitId: unit.id }, _max: { displayOrder: true } });
-    await db.lesson.create({ data: { ...data, unitId: unit.id, displayOrder: (max._max.displayOrder ?? -1) + 1 } });
-    revalidateHomework();
-  }, "Lesson added.");
-}
-
-export async function updateLessonAction(id: string, input: z.input<typeof lessonSchema>) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const lesson = await ownLesson(user.id, enrollment.id, id);
-    const data = lessonSchema.parse(input);
-    await db.lesson.update({ where: { id: lesson.id }, data });
-    revalidateHomework();
-  }, "Lesson updated.");
-}
 
 export async function toggleLessonAction(id: string, isCompleted: boolean) {
   return runAction(async () => {
@@ -131,15 +44,6 @@ export async function toggleLessonAction(id: string, isCompleted: boolean) {
     await db.lesson.update({ where: { id: lesson.id }, data: { isCompleted: Boolean(isCompleted) } });
     revalidateHomework();
   });
-}
-
-export async function deleteLessonAction(id: string) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const lesson = await ownLesson(user.id, enrollment.id, id);
-    await db.lesson.delete({ where: { id: lesson.id } });
-    revalidateHomework();
-  }, "Lesson deleted.");
 }
 
 // ── Tasks ──────────────────────────────────────────────────
@@ -170,19 +74,6 @@ async function validateTaskRefs(userId: string, enrollmentId: string, levelId: s
     });
     if (!m) throw new ActionError("Learning material not found.");
   }
-}
-
-export async function createTaskAction(input: TaskInput) {
-  return runAction(async () => {
-    const { user, enrollment } = await requireEnrollmentAction();
-    const data = taskSchema.parse(input);
-    await validateTaskRefs(user.id, enrollment.id, enrollment.levelId, data);
-    const task = await db.homeworkTask.create({
-      data: { ...data, userId: user.id, enrollmentId: enrollment.id, completedAt: data.status === "COMPLETED" ? new Date() : null },
-    });
-    revalidateHomework();
-    return task.id;
-  }, "Task created.");
 }
 
 export async function updateTaskAction(id: string, input: TaskInput) {

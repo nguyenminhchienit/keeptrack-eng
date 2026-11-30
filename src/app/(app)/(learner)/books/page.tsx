@@ -17,10 +17,10 @@ export default async function BooksPage() {
       <EmptyState
         icon={GraduationCap}
         title="No English level selected"
-        description="Enroll in a level to build its book library."
+        description="Your teacher adds you to a class and its level. Books for that level will show up here."
         action={
           <Button asChild>
-            <Link href="/levels">Browse levels</Link>
+            <Link href="/levels">My levels</Link>
           </Button>
         }
       />

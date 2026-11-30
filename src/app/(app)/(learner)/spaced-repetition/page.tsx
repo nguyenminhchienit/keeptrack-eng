@@ -40,11 +40,11 @@ export default async function SpacedRepetitionPage({ searchParams }: { searchPar
         <EmptyState
           icon={Sparkles}
           title={enrollment ? "This level's sheet has no spaced-repetition section" : "No English level selected"}
-          description={enrollment ? "Vocabulary reviews below still work." : "Enroll in a level to get your Keep-Track Sheet."}
+          description={enrollment ? "Vocabulary reviews below still work." : "Your teacher adds you to a class and its level to get your Keep-Track Sheet."}
           action={
             !enrollment ? (
               <Button size="sm" asChild>
-                <Link href="/levels">Browse levels</Link>
+                <Link href="/levels">My levels</Link>
               </Button>
             ) : undefined
           }

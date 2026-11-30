@@ -5,7 +5,7 @@ import { parseJson } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/misc";
 import { GroupedBarChart } from "@/components/admin/charts";
-import { AvailableLevelsGrid, CurrentLevelCard, EnrolledLevelsGrid, NoLevelsState, type AvailableLevel, type EnrolledLevel } from "@/components/levels/levels-view";
+import { CurrentLevelCard, EnrolledLevelsGrid, NoLevelsState, type EnrolledLevel } from "@/components/levels/levels-view";
 
 export const metadata = { title: "My English Levels" };
 
@@ -48,29 +48,7 @@ export default async function MyLevelsPage() {
     }),
   );
 
-  const [levels, allEnrollments, levelGoals] = await Promise.all([
-    db.englishLevel.findMany({ where: { deletedAt: null, status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, include: { prerequisiteLevel: true } }),
-    db.userLevelEnrollment.findMany({ where: { userId: user.id }, select: { levelId: true, status: true } }),
-    enrollment ? db.levelGoal.findMany({ where: { levelId: enrollment.levelId }, orderBy: { displayOrder: "asc" } }) : Promise.resolve([]),
-  ]);
-  const statusByLevel = new Map(allEnrollments.map((e) => [e.levelId, e.status]));
-  const available: AvailableLevel[] = levels
-    .filter((l) => !statusByLevel.has(l.id) || statusByLevel.get(l.id) === "REVOKED")
-    .map((l) => {
-      const prereqDone = !l.prerequisiteLevelId || statusByLevel.get(l.prerequisiteLevelId) === "COMPLETED";
-      const state: AvailableLevel["state"] =
-        statusByLevel.get(l.id) === "REVOKED" ? "revoked" : !l.publishedVersionId ? "unpublished" : !l.openEnrollment ? "admin" : !prereqDone ? "locked-prereq" : "open";
-      return {
-        id: l.id,
-        code: l.code,
-        name: l.name,
-        description: l.description,
-        objectives: parseJson<string[]>(l.objectives, []),
-        state,
-        prerequisite: l.prerequisiteLevel?.name ?? null,
-      };
-    });
-
+  const levelGoals = enrollment ? await db.levelGoal.findMany({ where: { levelId: enrollment.levelId }, orderBy: { displayOrder: "asc" } }) : [];
   const current = enrolled.find((l) => l.isCurrent);
   const completed = enrolled.filter((l) => l.status === "COMPLETED");
   // Comparison: one row per section title, one bar per level.
@@ -144,11 +122,6 @@ export default async function MyLevelsPage() {
           </div>
         </section>
       )}
-
-      <section>
-        <h2 className="mb-3 text-sm font-semibold">Available levels</h2>
-        {available.length ? <AvailableLevelsGrid levels={available} /> : <p className="text-sm text-muted-foreground">You have access to every active level.</p>}
-      </section>
     </div>
   );
 }

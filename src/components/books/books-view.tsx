@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookCheck, BookOpen, BookOpenText, Bookmark, LayoutGrid, List, Plus, School, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BookCheck, BookOpen, BookOpenText, Bookmark, LayoutGrid, List, School, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, PageHeader, StatCard, Table, TBody, TD, TH, THead, TR, type BadgeVariant } from "@/components/ui/misc";
 import { Progress, Tabs, TabsList, TabsTrigger } from "@/components/ui/primitives";
@@ -25,7 +24,6 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
   const [filter, setFilter] = useState<"ALL" | "TEACHER" | BookStatus>("ALL");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [q, setQ] = useState("");
-  const [draft, setDraftState] = useState<BookDraft | null>(null);
   const [openId, setOpenId] = useState<string | null>(params.get("book"));
 
   useEffect(() => {
@@ -53,10 +51,9 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
 
   // Re-resolve the open book from fresh data so the dialog never shows stale values.
   const openBook = openId ? data.books.find((b) => b.id === openId) : undefined;
-  const activeDraft: BookDraft | null = openBook ? { book: openBook } : draft;
+  const activeDraft: BookDraft | null = openBook ? { book: openBook } : null;
   const closeDialog = () => {
     setOpenId(null);
-    setDraftState(null);
     if (params.get("book")) router.replace("/books", { scroll: false });
   };
   const open = (b: BookRow) => setOpenId(b.id);
@@ -65,12 +62,7 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
     <div>
       <PageHeader
         title="My Books"
-        description={`Your English reading library for ${levelName}.`}
-        actions={
-          <Button onClick={() => setDraftState({})}>
-            <Plus /> Add book
-          </Button>
-        }
+        description={`Books from your teacher for ${levelName}.`}
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -84,7 +76,7 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
         <section className="mb-6 rounded-xl border bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">{data.slotTitle} — Keep-Track Sheet</h2>
-            <span className="text-xs text-muted-foreground">Tap an empty cell to add a book</span>
+            <span className="text-xs text-muted-foreground">Open a book to place it on a cell</span>
           </div>
           <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-9 lg:grid-cols-[repeat(18,minmax(0,1fr))]">
             {Array.from({ length: data.slotCount }, (_, i) => i + 1).map((n) => {
@@ -94,10 +86,11 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
                   key={n}
                   type="button"
                   title={b ? `${n}. ${b.title} — ${BOOK_STATUS_LABELS[b.status as BookStatus]}` : `Cell ${n}: empty`}
-                  onClick={() => (b ? open(b) : setDraftState({ slotNumber: n }))}
+                  onClick={() => b && open(b)}
+                  disabled={!b}
                   className={cn(
-                    "flex aspect-square cursor-pointer items-center justify-center rounded-md border text-[11px] font-semibold tabular-nums transition",
-                    !b && "bg-cell text-muted-foreground hover:border-primary/50",
+                    "flex aspect-square items-center justify-center rounded-md border text-[11px] font-semibold tabular-nums transition",
+                    b ? "cursor-pointer" : "bg-cell text-muted-foreground",
                     b?.status === "COMPLETED" && "border-cell-done bg-cell-done text-primary-foreground",
                     b?.status === "READING" && "border-primary/50 bg-primary/15 text-primary",
                     b && b.status !== "COMPLETED" && b.status !== "READING" && "border-primary/25 bg-accent text-accent-foreground",
@@ -145,13 +138,8 @@ export function BooksView({ data, today, levelName }: { data: BooksData; today: 
       {data.books.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="Your library is empty"
-          description="Add the English books you're reading or want to read. Place them on your Keep-Track Sheet's book cells."
-          action={
-            <Button onClick={() => setDraftState({})}>
-              <Plus /> Add book
-            </Button>
-          }
+          title="No books yet"
+          description="Books your teacher assigns to your class appear here. Track your reading and place them on your Keep-Track Sheet's book cells."
         />
       ) : filtered.length === 0 ? (
         <EmptyState icon={Search} title="No books match" />

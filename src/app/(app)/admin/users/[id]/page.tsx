@@ -57,7 +57,7 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
         }
         title={name}
         description={`${user.email}${user.profile?.className ? ` · ${user.profile.className}` : ""}`}
-        actions={<UserAccountButtons userId={user.id} isActive={user.isActive} role={user.role} isSelf={user.id === admin.id} />}
+        actions={<UserAccountButtons userId={user.id} email={user.email} isActive={user.isActive} role={user.role} isSelf={user.id === admin.id} />}
       />
 
       <div className="mb-4 flex items-start gap-3 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">

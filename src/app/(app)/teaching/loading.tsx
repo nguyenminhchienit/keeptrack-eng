@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/misc";
 
-// Fallback skeleton for app pages without their own loading.tsx (classes, teaching, …),
-// so a navigation shows feedback immediately instead of freezing on the old page.
+// Skeleton for the teaching pages. Not used for /classes: those call notFound(), which must run
+// before streaming starts so a foreign class returns a real 404.
 export default function Loading() {
   return (
     <div className="space-y-6">

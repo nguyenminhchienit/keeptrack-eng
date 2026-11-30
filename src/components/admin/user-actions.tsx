@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Eye, GraduationCap, KeyRound, MoreHorizontal, School, Search, ShieldCheck, UserCheck, UserPlus, UserX } from "lucide-react";
+import { Eye, GraduationCap, KeyRound, Mail, MoreHorizontal, School, Search, ShieldCheck, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, NativeSelect } from "@/components/ui/misc";
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { TempPasswordDialog } from "@/components/classes/class-dialogs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
 import { useAction } from "@/hooks/use-action";
-import { createUserAccountAction, resetUserPasswordAction, setUserActiveAction, setUserRoleAction } from "@/features/admin/users-actions";
+import { createUserAccountAction, deleteUserAction, resetUserPasswordAction, setUserActiveAction, setUserRoleAction, updateUserEmailAction } from "@/features/admin/users-actions";
 
 /** URL-driven filter bar shared by admin list pages. */
 export function UrlFilters({ fields, searchPlaceholder }: { fields: { name: string; label: string; options: { value: string; label: string }[] }[]; searchPlaceholder?: string }) {
@@ -59,10 +59,11 @@ const ROLE_OPTIONS = [
   { value: "ADMIN", label: "Administrator", icon: ShieldCheck },
 ] as const;
 
-export function UserRowActions({ userId, isActive, role, isSelf }: { userId: string; isActive: boolean; role: string; isSelf: boolean }) {
+export function UserRowActions({ userId, email, isActive, role, isSelf }: { userId: string; email: string; isActive: boolean; role: string; isSelf: boolean }) {
   const router = useRouter();
   const { run } = useAction();
   const [temp, setTemp] = useState<{ email: string; tempPassword: string } | null>(null);
+  const [dialog, setDialog] = useState<"email" | "delete" | null>(null);
   return (
     <>
       <DropdownMenu>
@@ -74,6 +75,9 @@ export function UserRowActions({ userId, isActive, role, isSelf }: { userId: str
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => router.push(`/admin/users/${userId}`)}>
             <Eye /> View progress
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog("email")}>
+            <Mail /> Change email
           </DropdownMenuItem>
           {!isSelf && (
             <>
@@ -96,19 +100,39 @@ export function UserRowActions({ userId, isActive, role, isSelf }: { userId: str
                   <UserCheck /> Activate account
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem destructive onSelect={() => setDialog("delete")}>
+                <Trash2 /> Delete account
+              </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
       <TempPasswordDialog value={temp} onClose={() => setTemp(null)} />
+      <ChangeEmailDialog open={dialog === "email"} userId={userId} email={email} onClose={() => setDialog(null)} />
+      <DeleteUserDialog open={dialog === "delete"} userId={userId} email={email} onClose={() => setDialog(null)} />
     </>
   );
 }
 
-export function UserAccountButtons({ userId, isActive, role, isSelf }: { userId: string; isActive: boolean; role: string; isSelf: boolean }) {
+export function UserAccountButtons({ userId, email, isActive, role, isSelf }: { userId: string; email: string; isActive: boolean; role: string; isSelf: boolean }) {
+  const router = useRouter();
   const { pending, run } = useAction();
   const [temp, setTemp] = useState<{ email: string; tempPassword: string } | null>(null);
-  if (isSelf) return <span className="text-xs text-muted-foreground">This is your account</span>;
+  const [dialog, setDialog] = useState<"email" | "delete" | null>(null);
+  const emailButton = (
+    <Button variant="outline" size="sm" onClick={() => setDialog("email")}>
+      <Mail /> Change email
+    </Button>
+  );
+  const emailDialog = <ChangeEmailDialog open={dialog === "email"} userId={userId} email={email} onClose={() => setDialog(null)} />;
+  if (isSelf)
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">This is your account</span>
+        {emailButton}
+        {emailDialog}
+      </div>
+    );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <NativeSelect
@@ -127,11 +151,100 @@ export function UserAccountButtons({ userId, isActive, role, isSelf }: { userId:
       <Button variant="outline" size="sm" loading={pending} onClick={() => void run(() => resetUserPasswordAction(userId), { onSuccess: (d) => d && setTemp(d) })}>
         <KeyRound /> Reset password
       </Button>
-      <Button variant={isActive ? "destructive" : "default"} size="sm" loading={pending} onClick={() => void run(() => setUserActiveAction(userId, !isActive))}>
+      {emailButton}
+      <Button variant={isActive ? "outline" : "default"} size="sm" loading={pending} onClick={() => void run(() => setUserActiveAction(userId, !isActive))}>
         {isActive ? <UserX /> : <UserCheck />} {isActive ? "Deactivate" : "Activate"}
       </Button>
+      <Button variant="destructive" size="sm" onClick={() => setDialog("delete")}>
+        <Trash2 /> Delete
+      </Button>
       <TempPasswordDialog value={temp} onClose={() => setTemp(null)} />
+      {emailDialog}
+      <DeleteUserDialog open={dialog === "delete"} userId={userId} email={email} onClose={() => setDialog(null)} onDeleted={() => router.push("/admin/users")} />
     </div>
+  );
+}
+
+function ChangeEmailDialog({ open, userId, email, onClose }: { open: boolean; userId: string; email: string; onClose: () => void }) {
+  const { pending, run } = useAction();
+  const [value, setValue] = useState(email);
+  useEffect(() => {
+    if (open) setValue(email);
+  }, [open, email]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Change email</DialogTitle>
+          <DialogDescription>The person signs in with the new email from now on. Links already sent to {email} stop working.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => updateUserEmailAction(userId, value), { onSuccess: onClose });
+          }}
+        >
+          <Field label="New email" htmlFor={`email-${userId}`}>
+            <Input id={`email-${userId}`} type="email" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={pending} disabled={!value.trim() || value.trim().toLowerCase() === email}>
+              Save email
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeleteUserDialog({ open, userId, email, onClose, onDeleted }: { open: boolean; userId: string; email: string; onClose: () => void; onDeleted?: () => void }) {
+  const { pending, run } = useAction();
+  const [typed, setTyped] = useState("");
+  useEffect(() => {
+    if (open) setTyped("");
+  }, [open]);
+  const matches = typed.trim().toLowerCase() === email;
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete this account?</DialogTitle>
+          <DialogDescription>
+            This permanently deletes {email} and all of their data: levels, Keep-Track Sheets, study history, homework, books and vocabulary. It cannot be undone. To keep the data, deactivate the account instead.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!matches) return;
+            void run(() => deleteUserAction(userId, typed), {
+              onSuccess: () => {
+                onClose();
+                onDeleted?.();
+              },
+            });
+          }}
+        >
+          <Field label={`Type ${email} to confirm`} htmlFor={`del-${userId}`}>
+            <Input id={`del-${userId}`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive" loading={pending} disabled={!matches}>
+              <Trash2 /> Delete permanently
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
