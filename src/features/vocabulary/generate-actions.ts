@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { ActionError, runAction } from "@/lib/action";
 import { requireUserAction } from "@/lib/dal/context";
 import { AiError, groqJson } from "@/lib/ai/groq";
+import { takeAiQuota } from "@/lib/ai/quota";
 import { AI_MAX_WORDS, AI_MIN_WORDS, CEFR_LEVELS, buildVocabularyPrompt, normalizeGeneratedWords, type GeneratedWord } from "./ai";
 
 const generateSchema = z.object({
@@ -16,27 +17,12 @@ const generateSchema = z.object({
 });
 export type GenerateVocabularyInput = z.input<typeof generateSchema>;
 
-// Free-tier friendly: a few generations per user per hour (per server instance).
-const WINDOW_MS = 60 * 60 * 1000;
-const MAX_PER_WINDOW = 20;
-const usage = new Map<string, number[]>();
-function takeQuota(userId: string) {
-  const now = Date.now();
-  const recent = (usage.get(userId) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_PER_WINDOW) {
-    const mins = Math.ceil((WINDOW_MS - (now - recent[0]!)) / 60_000);
-    throw new ActionError(`You've generated ${MAX_PER_WINDOW} lists this hour. Try again in ${mins} min.`);
-  }
-  recent.push(now);
-  usage.set(userId, recent);
-}
-
 /** Ask Groq for `count` words about `topic` at a CEFR level. Nothing is saved yet: the user reviews them first. */
 export async function generateVocabularyAction(input: GenerateVocabularyInput) {
   return runAction(async () => {
     const user = await requireUserAction();
     const data = generateSchema.parse(input);
-    takeQuota(user.id);
+    takeAiQuota("vocab", user.id, 20, "AI word lists");
 
     const existing = data.levelId
       ? (await db.vocabularyItem.findMany({ where: { userId: user.id, levelId: data.levelId, deletedAt: null }, select: { word: true }, orderBy: { createdAt: "desc" }, take: 400 })).map((v) => v.word)

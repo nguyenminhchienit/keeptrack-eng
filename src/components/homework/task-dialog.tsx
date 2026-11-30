@@ -87,7 +87,7 @@ function TaskForm({ t, onClose, courses, materials }: { t: HomeworkTaskRow; onCl
                 (isPreviewable(t.material.href) ? (
                   <button
                     type="button"
-                    onClick={() => setViewing({ title: t.material!.title, href: t.material!.href! })}
+                    onClick={() => setViewing({ title: t.material!.title, href: t.material!.href!, script: t.material!.script, tracks: t.material!.tracks })}
                     className="inline-flex cursor-pointer items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline"
                   >
                     <Paperclip className="size-3" /> {t.material.title}

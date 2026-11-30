@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },
   },
+  // Local uploads are read from disk on every request (see src/app/api/uploads), so files uploaded
+  // while `next start` is running are available right away. Runs before the public folder lookup.
+  async rewrites() {
+    return { beforeFiles: [{ source: "/uploads/:path*", destination: "/api/uploads/:path*" }], afterFiles: [], fallback: [] };
+  },
 };
 
 export default nextConfig;

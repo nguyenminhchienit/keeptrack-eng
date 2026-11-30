@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Eye, EyeOff, ExternalLink, FileStack, MoreHorizontal, Pencil, Play, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Eye, EyeOff, ExternalLink, FileStack, MoreHorizontal, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge, EmptyState, Field, NativeSelect, Table, TBody, TD, TH, THead, TR } from "@/components/ui/misc";
@@ -14,6 +14,7 @@ import { MATERIAL_TYPES, SKILLS, SKILL_LABELS, type MaterialType, type Skill } f
 import { createMaterialAction, deleteMaterialAction, setMaterialPublishedAction, updateMaterialAction } from "@/features/materials/actions";
 import { detectMedia, downloadHref, isPreviewable } from "@/lib/media";
 import { MaterialViewer, type ViewableMaterial } from "./material-viewer";
+import { trackName, type AudioTrack } from "@/lib/tracks";
 
 export interface MaterialRow {
   id: string;
@@ -22,6 +23,9 @@ export interface MaterialRow {
   type: MaterialType;
   url: string | null;
   filePath: string | null;
+  scriptPath: string | null;
+  scriptText: string | null;
+  tracks: AudioTrack[];
   skill: Skill | null;
   classroomId: string | null;
   className: string | null;
@@ -37,7 +41,28 @@ export interface ClassOption {
   levelCode: string;
 }
 
-const EMPTY = { title: "", description: "", type: "LINK" as MaterialType, url: "", filePath: "", skill: "" as Skill | "", classroomId: "", isPublished: true };
+const EMPTY = {
+  title: "",
+  description: "",
+  type: "LINK" as MaterialType,
+  url: "",
+  filePath: "",
+  scriptPath: "",
+  scriptText: "",
+  tracks: [] as AudioTrack[],
+  // Display only (not saved): the original names of the uploaded file / script.
+  fileLabel: "",
+  scriptLabel: "",
+  skill: "" as Skill | "",
+  classroomId: "",
+  isPublished: true,
+};
+
+const scriptOfRow = (m: MaterialRow) => (m.scriptPath || m.scriptText ? { href: m.scriptPath, text: m.scriptText } : null);
+const tracksOfRow = (m: MaterialRow) => m.tracks.map((t) => ({ href: t.url, name: t.name }));
+/** Older audio materials have one file and no track list yet. */
+const initialTracks = (m: MaterialRow): AudioTrack[] =>
+  m.tracks.length ? m.tracks : m.type === "AUDIO" && m.filePath ? [{ url: m.filePath, name: trackName(m.filePath) }] : [];
 
 /**
  * Teachers ("teacher" mode) add and edit materials for their classes.
@@ -63,6 +88,14 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
   );
 
   const set = <K extends keyof typeof EMPTY>(k: K, val: (typeof EMPTY)[K]) => setEdit((e) => (e ? { ...e, v: { ...e.v, [k]: val } } : e));
+  // Functional updates: several uploads can finish one after another.
+  const setTracks = (fn: (t: AudioTrack[]) => AudioTrack[]) => setEdit((e) => (e ? { ...e, v: { ...e.v, tracks: fn(e.v.tracks) } } : e));
+  const moveTrack = (i: number, d: -1 | 1) =>
+    setTracks((t) => {
+      const n = [...t];
+      [n[i], n[i + d]] = [n[i + d]!, n[i]!];
+      return n;
+    });
   const openNew = () => setEdit({ id: null, v: { ...EMPTY, classroomId: classes.length === 1 ? classes[0]!.id : "" } });
 
   return (
@@ -89,7 +122,9 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
       </div>
 
       {teacher && classes.length === 0 && (
-        <p className="mb-4 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">Create a class first — materials are shared with the members of one of your classes.</p>
+        <p className="mb-4 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
+          Create a class first — materials are shared with the members of one of your classes.
+        </p>
       )}
 
       {filtered.length === 0 ? (
@@ -117,14 +152,20 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
                   <TD>
                     <p className="font-medium">{m.title}</p>
                     {m.description && <p className="line-clamp-1 max-w-md text-xs text-muted-foreground">{m.description}</p>}
-                    <p className="mt-0.5 text-[11px] text-muted-foreground md:hidden">{m.className ?? (m.levelCode ? `All ${m.levelCode} learners` : "Everyone")}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground md:hidden">
+                      {m.className ?? (m.levelCode ? `All ${m.levelCode} learners` : "Everyone")}
+                    </p>
                   </TD>
                   <TD className="hidden sm:table-cell">
                     <Badge variant="secondary">{m.type.toLowerCase()}</Badge>
                   </TD>
                   <TD className="hidden md:table-cell">
                     <div className="flex flex-wrap items-center gap-1">
-                      {m.className ? <span className="text-sm">{m.className}</span> : <span className="text-xs text-muted-foreground">{m.levelCode ? `All ${m.levelCode} learners` : "Everyone"}</span>}
+                      {m.className ? (
+                        <span className="text-sm">{m.className}</span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">{m.levelCode ? `All ${m.levelCode} learners` : "Everyone"}</span>
+                      )}
                       {m.skill && <Badge variant="outline">{SKILL_LABELS[m.skill]}</Badge>}
                     </div>
                   </TD>
@@ -141,7 +182,9 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         {isPreviewable(m.filePath ?? m.url ?? "") && (
-                          <DropdownMenuItem onSelect={() => setViewing({ title: m.title, href: (m.filePath ?? m.url)! })}>
+                          <DropdownMenuItem
+                            onSelect={() => setViewing({ title: m.title, href: (m.filePath ?? m.url)!, script: scriptOfRow(m), tracks: tracksOfRow(m) })}
+                          >
                             <Play /> Preview
                           </DropdownMenuItem>
                         )}
@@ -169,6 +212,11 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
                                   type: m.type,
                                   url: m.url ?? "",
                                   filePath: m.filePath ?? "",
+                                  scriptPath: m.scriptPath ?? "",
+                                  scriptText: m.scriptText ?? "",
+                                  tracks: initialTracks(m),
+                                  fileLabel: "",
+                                  scriptLabel: "",
                                   skill: m.skill ?? "",
                                   classroomId: m.classroomId ?? "",
                                   isPublished: m.isPublished,
@@ -253,21 +301,138 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
               <Field label="Link (URL)" htmlFor="m-url">
                 <Input id="m-url" type="url" value={edit.v.url} onChange={(e) => set("url", e.target.value)} placeholder="https://…" />
               </Field>
-              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-3">
-                <FileUploadButton kind="material" accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.m4a,.mp4,.webm,.txt,.docx" label="Upload file" onUploaded={(url) => set("filePath", url)} />
-                {edit.v.filePath ? (
-                  <span className="flex min-w-0 items-center gap-2 text-xs">
-                    <a href={edit.v.filePath} target="_blank" rel="noopener noreferrer" className="truncate underline-offset-2 hover:underline">
-                      {edit.v.filePath.split("/").pop()}
-                    </a>
-                    <button type="button" className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => set("filePath", "")}>
-                      Remove
-                    </button>
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">PDF, audio, video, image, text or DOCX (max 50 MB)</span>
-                )}
-              </div>
+              {edit.v.type === "AUDIO" ? (
+                <div className="space-y-2.5 rounded-xl border border-dashed p-3" data-testid="audio-tracks">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-sm font-medium">Audio files</p>
+                    <p className="text-xs text-muted-foreground">
+                      {edit.v.tracks.length > 1
+                        ? `${edit.v.tracks.length} files, played in this order, sharing one script`
+                        : "Add one or several files (e.g. Track 1–5)"}
+                    </p>
+                  </div>
+                  {edit.v.tracks.length > 0 && (
+                    <ol className="divide-y rounded-lg border bg-card">
+                      {edit.v.tracks.map((t, i) => (
+                        <li key={`${t.url}-${i}`} className="flex items-center gap-1.5 px-2 py-1.5">
+                          <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+                          <Input
+                            value={t.name}
+                            onChange={(e) => setTracks((list) => list.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
+                            maxLength={120}
+                            aria-label={`Name of audio ${i + 1}`}
+                            className="h-8 min-w-0 flex-1 text-sm"
+                          />
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={i === 0}
+                            onClick={() => moveTrack(i, -1)}
+                            aria-label={`Move ${t.name} up`}
+                          >
+                            <ArrowUp />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={i === edit.v.tracks.length - 1}
+                            onClick={() => moveTrack(i, 1)}
+                            aria-label={`Move ${t.name} down`}
+                          >
+                            <ArrowDown />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            onClick={() => setTracks((list) => list.filter((_, k) => k !== i))}
+                            aria-label={`Remove ${t.name}`}
+                          >
+                            <X />
+                          </Button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <FileUploadButton
+                      kind="material"
+                      multiple
+                      accept=".mp3,.wav,.m4a"
+                      label={edit.v.tracks.length ? "Add more audio" : "Upload audio"}
+                      onUploaded={(url, name) => setTracks((list) => [...list, { url, name: trackName(name) }])}
+                    />
+                    <span className="text-xs text-muted-foreground">MP3, WAV or M4A (max 50 MB each) — you can pick several at once</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-3">
+                  <FileUploadButton
+                    kind="material"
+                    accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.m4a,.mp4,.webm,.txt,.docx"
+                    label="Upload file"
+                    onUploaded={(url, name) =>
+                      setEdit((e) =>
+                        !e
+                          ? e
+                          : detectMedia(url).kind === "audio"
+                            ? { ...e, v: { ...e.v, type: "AUDIO", filePath: "", tracks: [...e.v.tracks, { url, name: trackName(name) }] } }
+                            : { ...e, v: { ...e.v, filePath: url, fileLabel: name } },
+                      )
+                    }
+                  />
+                  {edit.v.filePath ? (
+                    <span className="flex min-w-0 items-center gap-2 text-xs">
+                      <a href={edit.v.filePath} target="_blank" rel="noopener noreferrer" className="truncate underline-offset-2 hover:underline">
+                        {edit.v.fileLabel || edit.v.filePath.split("/").pop()}
+                      </a>
+                      <button type="button" className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => set("filePath", "")}>
+                        Remove
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">PDF, audio, video, image, text or DOCX (max 50 MB)</span>
+                  )}
+                </div>
+              )}
+              {(edit.v.type === "AUDIO" || edit.v.scriptPath || edit.v.scriptText) && (
+                <fieldset className="space-y-3 rounded-xl border p-3" data-testid="script-fields">
+                  <legend className="px-1 text-sm font-medium">Script (optional)</legend>
+                  <p className="-mt-1 text-xs text-muted-foreground">Learners can read it next to the audio (all files share it) and turn it on or off.</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <FileUploadButton
+                      kind="material"
+                      accept=".pdf,.txt,.png,.jpg,.jpeg,.docx"
+                      label="Upload script"
+                      onUploaded={(url, name) => setEdit((e) => (e ? { ...e, v: { ...e.v, scriptPath: url, scriptLabel: name } } : e))}
+                    />
+                    {edit.v.scriptPath ? (
+                      <span className="flex min-w-0 items-center gap-2 text-xs">
+                        <a href={edit.v.scriptPath} target="_blank" rel="noopener noreferrer" className="truncate underline-offset-2 hover:underline">
+                          {edit.v.scriptLabel || edit.v.scriptPath.split("/").pop()}
+                        </a>
+                        <button type="button" className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => set("scriptPath", "")}>
+                          Remove
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">PDF, TXT or image read best; Word files can only be downloaded</span>
+                    )}
+                  </div>
+                  <Field label="…or paste the script" htmlFor="m-script">
+                    <Textarea
+                      id="m-script"
+                      value={edit.v.scriptText}
+                      onChange={(e) => set("scriptText", e.target.value)}
+                      maxLength={50000}
+                      placeholder="Paste the transcript here (shown instead of the file when both are set)"
+                      className="min-h-28"
+                    />
+                  </Field>
+                </fieldset>
+              )}
               <label className="flex items-center justify-between rounded-xl border p-3 text-sm">
                 <span>Published (visible to the class)</span>
                 <Switch checked={edit.v.isPublished} onCheckedChange={(c) => set("isPublished", c)} />
@@ -295,7 +460,11 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
               <Button variant="outline" onClick={() => setDeleting(null)}>
                 Cancel
               </Button>
-              <Button variant="destructive" loading={pending} onClick={() => void run(() => deleteMaterialAction(deleting.id), { onSuccess: () => setDeleting(null) })}>
+              <Button
+                variant="destructive"
+                loading={pending}
+                onClick={() => void run(() => deleteMaterialAction(deleting.id), { onSuccess: () => setDeleting(null) })}
+              >
                 Delete
               </Button>
             </DialogFooter>

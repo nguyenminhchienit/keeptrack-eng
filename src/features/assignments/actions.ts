@@ -8,7 +8,7 @@ import { audit, requireTeacherAction } from "@/lib/dal/context";
 import type { SessionUser } from "@/lib/auth/session";
 import { notify } from "@/features/notifications/service";
 import { PRIORITIES } from "@/lib/constants";
-import { ASSIGNMENT_KINDS, fanOutAssignment, parseWordList, pushAssignmentUpdate, retractAssignment } from "./service";
+import { ASSIGNMENT_KINDS, fanOutAssignment, mergeWordDetails, parseWordList, parseWords, pushAssignmentUpdate, retractAssignment } from "./service";
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => (v ? v : null));
@@ -25,9 +25,36 @@ const assignmentSchema = z
     author: optText(200),
     totalPages: z.coerce.number().int().min(1).max(20000).optional().nullable().or(z.literal("")).transform((v) => (v ? Number(v) : null)),
     wordsText: z.string().max(40000).optional().nullable(),
+    // Structured words (from the AI generator) instead of the one-per-line text.
+    wordsData: z
+      .array(
+        z.object({
+          word: z.string().trim().min(1).max(120),
+          meaning: z.string().trim().max(500).nullable().optional(),
+          example: z.string().trim().max(1000).nullable().optional(),
+          pronunciation: z.string().trim().max(120).nullable().optional(),
+          partOfSpeech: z.string().trim().max(40).nullable().optional(),
+          definition: z.string().trim().max(1000).nullable().optional(),
+        }),
+      )
+      .max(300)
+      .optional()
+      .nullable(),
   })
   .transform((v, ctx) => {
-    const words = v.kind === "VOCABULARY" ? parseWordList(v.wordsText ?? "") : [];
+    const words =
+      v.kind !== "VOCABULARY"
+        ? []
+        : v.wordsData?.length
+          ? v.wordsData.map((w) => ({
+              word: w.word,
+              meaning: w.meaning || null,
+              example: w.example || null,
+              pronunciation: w.pronunciation || null,
+              partOfSpeech: w.partOfSpeech || null,
+              definition: w.definition || null,
+            }))
+          : parseWordList(v.wordsText ?? "");
     if (v.kind === "VOCABULARY" && words.length === 0) ctx.addIssue({ code: "custom", message: "Add at least one word (one per line)." });
     if (words.length > 300) ctx.addIssue({ code: "custom", message: "A list can have up to 300 words." });
     return {
@@ -101,6 +128,7 @@ export async function updateAssignmentAction(id: string, input: AssignmentInput)
     const user = await requireTeacherAction();
     const existing = await manageableAssignment(user, id);
     const data = assignmentSchema.parse({ ...input, kind: existing.kind, classroomId: existing.classroomId });
+    if (data.words) data.words = JSON.stringify(mergeWordDetails(parseWords(data.words), parseWords(existing.words)));
     await checkMaterial(existing.classroomId, data.materialId);
     const a = await db.classAssignment.update({ where: { id }, data: { ...data, kind: existing.kind, classroomId: existing.classroomId } });
     await pushAssignmentUpdate(a);

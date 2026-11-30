@@ -8,6 +8,7 @@ import { audit, requireTeacherAction } from "@/lib/dal/context";
 import type { SessionUser } from "@/lib/auth/session";
 import { MATERIAL_TYPES, SKILLS } from "@/lib/constants";
 import { isUploadedFileUrl } from "@/lib/upload-kinds";
+import { MAX_TRACKS } from "@/lib/tracks";
 
 // Teachers upload learning materials for their own classes; administrators moderate (hide / delete).
 
@@ -30,11 +31,25 @@ const materialSchema = z
       .optional()
       .nullable()
       .refine((v) => !v || isUploadedFileUrl(v), "Invalid file"),
+    // Transcript for audio: an uploaded file and/or pasted text.
+    scriptPath: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .nullable()
+      .refine((v) => !v || isUploadedFileUrl(v), "Invalid script file"),
+    scriptText: z.string().trim().max(50000, "The script is too long (max 50,000 characters)").optional().nullable(),
+    // Several audio files sharing one script (audio materials only).
+    tracks: z
+      .array(z.object({ url: z.string().trim().max(500).refine(isUploadedFileUrl, "Invalid audio file"), name: z.string().trim().min(1).max(120) }))
+      .max(MAX_TRACKS, `Up to ${MAX_TRACKS} audio files`)
+      .optional(),
     skill: z.enum(SKILLS).optional().nullable().or(z.literal("")),
     classroomId: z.string().uuid("Choose a class"),
     isPublished: z.boolean(),
   })
-  .refine((m) => m.url || m.filePath, { message: "Provide a link or upload a file", path: ["url"] });
+  .refine((m) => m.url || m.filePath || (m.type === "AUDIO" && m.tracks?.length), { message: "Provide a link or upload a file", path: ["url"] });
 
 export type MaterialInput = z.input<typeof materialSchema>;
 
@@ -60,12 +75,17 @@ async function manageableMaterial(user: SessionUser, id: string) {
 }
 
 function toData(m: z.infer<typeof materialSchema>, levelId: string) {
+  // Audio with uploaded files: the track list is the source of truth and filePath mirrors the first track.
+  const tracks = m.type === "AUDIO" ? (m.tracks ?? []) : [];
   return {
     title: m.title,
     description: m.description || null,
     type: m.type,
     url: m.url || null,
-    filePath: m.filePath || null,
+    filePath: tracks[0]?.url ?? (m.filePath || null),
+    tracks: JSON.stringify(tracks),
+    scriptPath: m.scriptPath || null,
+    scriptText: m.scriptText || null,
     skill: m.skill || null,
     classroomId: m.classroomId,
     levelId,

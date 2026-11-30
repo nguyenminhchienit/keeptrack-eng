@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { SessionUser } from "@/lib/auth/session";
 import type { MaterialType, Skill } from "@/lib/constants";
+import { parseTracks } from "@/lib/tracks";
 import type { ClassOption, MaterialRow } from "@/components/materials/materials-manager";
 
 /** Materials a staff member manages: a teacher's own classes, or everything for administrators. */
@@ -32,6 +33,9 @@ export async function loadManagedMaterials(user: SessionUser): Promise<{ rows: M
       type: m.type as MaterialType,
       url: m.url,
       filePath: m.filePath,
+      scriptPath: m.scriptPath,
+      scriptText: m.scriptText,
+      tracks: parseTracks(m.tracks),
       skill: (m.skill as Skill | null) ?? null,
       classroomId: m.classroomId,
       className: m.classroom?.name ?? null,

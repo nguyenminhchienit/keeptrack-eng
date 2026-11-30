@@ -58,12 +58,16 @@ export function FileUploadButton({
   kind = "image",
   accept = "image/png,image/jpeg,image/webp,image/gif",
   label = "Upload",
+  multiple = false,
   onUploaded,
 }: {
   kind?: "image" | "material";
   accept?: string;
   label?: string;
-  onUploaded: (url: string) => void;
+  /** Pick several files at once; they upload one by one in name order. */
+  multiple?: boolean;
+  /** Called for every uploaded file, with its public URL and original file name. */
+  onUploaded: (url: string, fileName: string) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -73,17 +77,22 @@ export function FileUploadButton({
         ref={ref}
         type="file"
         accept={accept}
+        multiple={multiple}
         className="hidden"
         onChange={async (e) => {
-          const file = e.target.files?.[0];
+          const files = Array.from(e.target.files ?? []).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
           e.target.value = "";
-          if (!file) return;
+          if (!files.length) return;
           setBusy(true);
+          let done = 0;
           try {
-            onUploaded(await uploadFile(file, kind));
-            toast.success("File uploaded");
+            for (const file of files) {
+              onUploaded(await uploadFile(file, kind), file.name);
+              done++;
+            }
+            toast.success(done === 1 ? "File uploaded" : `${done} files uploaded`);
           } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Upload failed");
+            toast.error(`${done ? `${done} uploaded, then: ` : ""}${err instanceof Error ? err.message : "Upload failed"}`);
           } finally {
             setBusy(false);
           }

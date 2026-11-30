@@ -33,7 +33,10 @@ interface ChatMessage {
 }
 
 /** Ask for a JSON object and return it parsed. */
-export async function groqJson(messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number } = {}): Promise<unknown> {
+export async function groqJson(
+  messages: ChatMessage[],
+  opts: { maxTokens?: number; temperature?: number; reasoning?: "low" | "medium" } = {},
+): Promise<unknown> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new AiError("AI generation is not set up yet (missing GROQ_API_KEY).", "not_configured");
 
@@ -47,7 +50,7 @@ export async function groqJson(messages: ChatMessage[], opts: { maxTokens?: numb
       response_format: { type: "json_object" },
     };
     // gpt-oss models reason before answering; keep it short so the reply is fast.
-    if (model.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
+    if (model.startsWith("openai/gpt-oss")) body.reasoning_effort = opts.reasoning ?? "low";
 
     let res: Response;
     try {

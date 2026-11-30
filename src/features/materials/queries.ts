@@ -1,12 +1,27 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { LearningContext } from "@/lib/dal/context";
+import { parseTracks } from "@/lib/tracks";
 
 /** Only allow http(s) URLs and same-origin paths to be rendered as links. */
 export function safeHref(value: string | null | undefined): string | null {
   if (!value) return null;
   if (/^https?:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//"))) return value;
   return null;
+}
+
+/** The playable audio tracks of a material (only safe links). */
+export function tracksOf(m: { tracks: string }) {
+  return parseTracks(m.tracks)
+    .map((t) => ({ href: safeHref(t.url), name: t.name }))
+    .filter((t): t is { href: string; name: string } => !!t.href);
+}
+
+/** The transcript of a material, or null when it has none. */
+export function scriptOf(m: { scriptPath: string | null; scriptText: string | null }) {
+  const href = safeHref(m.scriptPath);
+  const text = m.scriptText?.trim() || null;
+  return href || text ? { href, text } : null;
 }
 
 /**
@@ -36,6 +51,8 @@ export async function loadUserMaterials(ctx: LearningContext) {
       skill: m.skill,
       href: safeHref(m.url) ?? safeHref(m.filePath),
       isFile: !m.url && !!m.filePath,
+      script: scriptOf(m),
+      tracks: tracksOf(m),
       levelId: m.levelId,
       levelName: m.level?.name ?? null,
       levelCode: m.level?.code ?? null,

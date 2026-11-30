@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newLearner } from "./helpers";
+import { createUser, login, newLearner, uniqueEmail } from "./helpers";
 
 test("AI vocabulary generator: topic, level and a 10–30 word range", async ({ page }) => {
   await newLearner(page, "AI Learner", "ai");
@@ -24,4 +24,27 @@ test("AI vocabulary generator: topic, level and a 10–30 word range", async ({ 
   // Without a Groq key the dialog says so instead of failing later.
   if (await dialog.getByText("isn't set up on this server yet").isVisible()) await expect(submit).toBeDisabled();
   else await expect(submit).toBeEnabled();
+});
+
+test("teachers generate vocabulary for a class from Assignments", async ({ page }) => {
+  const email = uniqueEmail("ai-teacher");
+  createUser(email, "TEACHER", "AI Teacher");
+  await login(page, email);
+  await page.getByRole("button", { name: "New class" }).first().click();
+  await page.getByRole("dialog").getByLabel("Class name").fill("AI Class");
+  await page.getByRole("dialog").getByRole("button", { name: "Create class" }).click();
+  await page.waitForURL(/\/classes\/[0-9a-f-]+$/);
+
+  // Shortcut on the class page opens the generator for that class.
+  await page.getByRole("link", { name: "Vocabulary with AI" }).click();
+  await expect(page).toHaveURL(/\/teaching\/assignments\?ai=/);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Generate vocabulary for a class" })).toBeVisible();
+  await expect(dialog.getByLabel("Class")).toContainText("AI Class");
+  await expect(dialog.locator("#ai-as-count")).toHaveAttribute("min", "10");
+  await expect(dialog.locator("#ai-as-count")).toHaveAttribute("max", "30");
+  await page.keyboard.press("Escape");
+
+  // And it is always on the Assignments toolbar.
+  await expect(page.getByRole("button", { name: "Generate with AI" }).first()).toBeVisible();
 });

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookMarked, BookOpen, CalendarClock, ChevronDown, ClipboardList, MoreHorizontal, Paperclip, Pencil, Plus, School, Trash2, type LucideIcon } from "lucide-react";
+import { BookMarked, BookOpen, CalendarClock, ChevronDown, ClipboardList, MoreHorizontal, Paperclip, Pencil, Plus, School, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge, EmptyState, Field, NativeSelect } from "@/components/ui/misc";
@@ -17,6 +18,7 @@ import { PRIORITIES, type Priority } from "@/lib/constants";
 import { createAssignmentAction, deleteAssignmentAction, updateAssignmentAction } from "@/features/assignments/actions";
 import type { AssignmentRow, AssignmentsData } from "@/features/assignments/queries";
 import { AiListHelper } from "@/components/vocabulary/generate-dialog";
+import { AiAssignDialog } from "./ai-assign-dialog";
 import { toCefr } from "@/features/vocabulary/ai";
 
 type Kind = AssignmentRow["kind"];
@@ -194,6 +196,23 @@ export function AssignmentsManager({ data, aiReady }: { data: AssignmentsData; a
   const [classFilter, setClassFilter] = useState("");
   const [edit, setEdit] = useState<{ id: string | null; kind: Kind; v: FormState } | null>(null);
   const set = <K extends keyof FormState>(k: K, val: FormState[K]) => setEdit((e) => (e ? { ...e, v: { ...e.v, [k]: val } } : e));
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiClass, setAiClass] = useState("");
+  const params = useSearchParams();
+  const openAi = (classId?: string) => {
+    setTab("VOCABULARY");
+    setAiClass(classId || classFilter || classes[0]?.id || "");
+    setAiOpen(true);
+  };
+  // /teaching/assignments?ai=<classId> (from a class page) opens the AI generator for that class.
+  const aiParam = params.get("ai");
+  useEffect(() => {
+    if (aiParam !== null && classes.length) {
+      setTab("VOCABULARY");
+      setAiClass(classes.some((c) => c.id === aiParam) ? aiParam : classes[0]!.id);
+      setAiOpen(true);
+    }
+  }, [aiParam, classes]);
 
   const visible = useMemo(() => assignments.filter((a) => !classFilter || a.classroomId === classFilter), [assignments, classFilter]);
   const openNew = (kind: Kind) => setEdit({ id: null, kind, v: { ...EMPTY, classroomId: classFilter || (classes.length === 1 ? classes[0].id : "") } });
@@ -219,8 +238,8 @@ export function AssignmentsManager({ data, aiReady }: { data: AssignmentsData; a
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Kind)}>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <TabsList className="self-start">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <TabsList className="max-w-full shrink-0">
           {KINDS.map(({ kind, label, icon: Icon }) => (
             <TabsTrigger key={kind} value={kind}>
               <Icon /> {label}
@@ -228,7 +247,7 @@ export function AssignmentsManager({ data, aiReady }: { data: AssignmentsData; a
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className="flex gap-2">
+        <div className="flex w-full gap-2 sm:w-auto">
           <NativeSelect aria-label="Filter by class" value={classFilter} onChange={(e) => setClassFilter(e.target.value)} className="min-w-0 flex-1 sm:w-52 sm:flex-none">
             <option value="">All classes</option>
             {classes.map((c) => (
@@ -237,11 +256,18 @@ export function AssignmentsManager({ data, aiReady }: { data: AssignmentsData; a
               </option>
             ))}
           </NativeSelect>
+          <Button variant="outline" onClick={() => openAi()} className="shrink-0">
+            <Sparkles /> <span className="hidden sm:inline">Generate with AI</span>
+            <span className="sm:hidden">AI</span>
+          </Button>
           <Button onClick={() => openNew(tab)} className="shrink-0">
-            <Plus /> Assign {KINDS.find((k) => k.kind === tab)!.one}
+            <Plus /> <span className="hidden sm:inline">Assign {KINDS.find((k) => k.kind === tab)!.one}</span>
+            <span className="sm:hidden">New</span>
           </Button>
         </div>
       </div>
+
+      <AiAssignDialog open={aiOpen} onOpenChange={setAiOpen} classes={classes} defaultClassId={aiClass} aiReady={aiReady} />
 
       {KINDS.map(({ kind, one, icon, learnerPage }) => {
         const list = visible.filter((a) => a.kind === kind);
@@ -253,9 +279,16 @@ export function AssignmentsManager({ data, aiReady }: { data: AssignmentsData; a
                 title={`No ${one} assigned yet`}
                 description={`Everyone in the class gets their own copy on their ${learnerPage} page, and you can follow who has finished it here.`}
                 action={
-                  <Button onClick={() => openNew(kind)}>
-                    <Plus /> Assign {one}
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {kind === "VOCABULARY" && (
+                      <Button variant="outline" onClick={() => openAi()}>
+                        <Sparkles /> Generate with AI
+                      </Button>
+                    )}
+                    <Button onClick={() => openNew(kind)}>
+                      <Plus /> Assign {one}
+                    </Button>
+                  </div>
                 }
               />
             ) : (

@@ -63,6 +63,7 @@ model User {
   classroomMemberships ClassroomMember[] @relation("ClassroomMemberUser")
   materials            LearningMaterial[] @relation("MaterialAuthor")
   assignments          ClassAssignment[]  @relation("AssignmentAuthor")
+  practiceStructures   PracticeStructure[]
 }
 
 model Profile {
@@ -308,6 +309,11 @@ model LearningMaterial {
   type        String    @default("LINK") // LINK | DOCUMENT | VIDEO | AUDIO | BOOK | OTHER
   url         String?
   filePath    String?
+  // Transcript shown next to an audio material: an uploaded file (PDF / TXT / image / DOCX) and/or pasted text.
+  scriptPath  String?
+  scriptText  String?
+  // Audio materials can hold several files sharing one script: JSON [{ url, name }]. filePath = the first one.
+  tracks      String    @default("[]")
   skill       String?
   isPublished Boolean   @default(true)
   // Materials are uploaded by teachers for one of their classes; only that class's members see them.
@@ -761,4 +767,19 @@ model Notification {
 
   @@unique([userId, dedupeKey])
   @@index([userId, readAt])
+}
+
+// Extra grammar structures a learner generated with AI for Sentence Practice (on top of the built-in list).
+model PracticeStructure {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level     String // CEFR band: A1–C2
+  name      String
+  formula   String
+  example   String
+  vi        String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([userId, level])
 }

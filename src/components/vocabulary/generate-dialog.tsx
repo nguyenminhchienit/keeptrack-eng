@@ -113,6 +113,94 @@ function LoadingList({ count, topic }: { count: number; topic: string }) {
   );
 }
 
+/** Tick / untick generated words. Shared by the learner and teacher AI dialogs. */
+export function WordPickList({
+  words,
+  picked,
+  onChange,
+  caption,
+}: {
+  words: GeneratedWord[];
+  picked: Set<number>;
+  onChange: (next: Set<number>) => void;
+  caption: string;
+}) {
+  const chosen = words.filter((_, i) => picked.has(i));
+  const toggle = (i: number) => {
+    const n = new Set(picked);
+    if (n.has(i)) n.delete(i);
+    else n.add(i);
+    onChange(n);
+  };
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          <span className="font-semibold text-foreground">{chosen.length}</span> of {words.length} selected · {caption}
+        </span>
+        <span className="flex gap-3">
+          <button type="button" className="cursor-pointer hover:text-foreground" onClick={() => onChange(new Set(words.map((_, i) => i)))}>
+            Select all
+          </button>
+          <button type="button" className="cursor-pointer hover:text-foreground" onClick={() => onChange(new Set())}>
+            Clear
+          </button>
+        </span>
+      </div>
+      <ul className="kt-stagger max-h-[46dvh] space-y-2 overflow-y-auto overscroll-contain pr-1">
+        {words.map((w, i) => {
+          const on = picked.has(i);
+          return (
+            <li key={w.word}>
+              <div
+                role="checkbox"
+                aria-checked={on}
+                tabIndex={0}
+                onClick={() => toggle(i)}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    toggle(i);
+                  }
+                }}
+                className={cn(
+                  "flex cursor-pointer gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-foreground/6",
+                  on ? "border-foreground/30 bg-card" : "bg-muted/40 opacity-60",
+                )}
+              >
+                <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors", on && "border-foreground bg-foreground text-background")}>
+                  {on && <Check className="size-3.5" strokeWidth={3} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="font-semibold">{w.word}</span>
+                    {w.pronunciation && <span className="font-mono text-xs text-muted-foreground">{w.pronunciation}</span>}
+                    {w.partOfSpeech && <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10px] font-medium">{w.partOfSpeech}</span>}
+                    {w.vietnameseMeaning && <span className="text-sm">· {w.vietnameseMeaning}</span>}
+                  </span>
+                  {w.definition && <span className="mt-0.5 block text-xs text-muted-foreground">{w.definition}</span>}
+                  {w.example && <span className="mt-1 block text-xs italic text-foreground/80">“{w.example}”</span>}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Listen to ${w.word}`}
+                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speak(w.word);
+                  }}
+                >
+                  <Volume2 className="size-3.5" />
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
 export function GenerateVocabularyDialog({
   open,
   onOpenChange,
@@ -160,13 +248,6 @@ export function GenerateVocabularyDialog({
   const collectionName = useMemo(() => `${lastTopic.charAt(0).toUpperCase()}${lastTopic.slice(1)} (${settings.level})`, [lastTopic, settings.level]);
   const chosen = words ? words.filter((_, i) => picked.has(i)) : [];
 
-  const toggle = (i: number) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      if (n.has(i)) n.delete(i);
-      else n.add(i);
-      return n;
-    });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -187,69 +268,7 @@ export function GenerateVocabularyDialog({
             </motion.div>
           ) : words ? (
             <motion.div key="results" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>
-                  <span className="font-semibold text-foreground">{chosen.length}</span> of {words.length} selected · {lastTopic} · {settings.level}
-                </span>
-                <span className="flex gap-3">
-                  <button type="button" className="cursor-pointer hover:text-foreground" onClick={() => setPicked(new Set(words.map((_, i) => i)))}>
-                    Select all
-                  </button>
-                  <button type="button" className="cursor-pointer hover:text-foreground" onClick={() => setPicked(new Set())}>
-                    Clear
-                  </button>
-                </span>
-              </div>
-              <ul className="kt-stagger max-h-[46dvh] space-y-2 overflow-y-auto overscroll-contain pr-1">
-                {words.map((w, i) => {
-                  const on = picked.has(i);
-                  return (
-                    <li key={w.word}>
-                      <div
-                        role="checkbox"
-                        aria-checked={on}
-                        tabIndex={0}
-                        onClick={() => toggle(i)}
-                        onKeyDown={(e) => {
-                          if (e.key === " " || e.key === "Enter") {
-                            e.preventDefault();
-                            toggle(i);
-                          }
-                        }}
-                        className={cn(
-                          "flex cursor-pointer gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-foreground/6",
-                          on ? "border-foreground/30 bg-card" : "bg-muted/40 opacity-60",
-                        )}
-                      >
-                        <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors", on && "border-foreground bg-foreground text-background")}>
-                          {on && <Check className="size-3.5" strokeWidth={3} />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="font-semibold">{w.word}</span>
-                            {w.pronunciation && <span className="font-mono text-xs text-muted-foreground">{w.pronunciation}</span>}
-                            {w.partOfSpeech && <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[10px] font-medium">{w.partOfSpeech}</span>}
-                            {w.vietnameseMeaning && <span className="text-sm">· {w.vietnameseMeaning}</span>}
-                          </span>
-                          {w.definition && <span className="mt-0.5 block text-xs text-muted-foreground">{w.definition}</span>}
-                          {w.example && <span className="mt-1 block text-xs italic text-foreground/80">“{w.example}”</span>}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Listen to ${w.word}`}
-                          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speak(w.word);
-                          }}
-                        >
-                          <Volume2 className="size-3.5" />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <WordPickList words={words} picked={picked} onChange={setPicked} caption={`${lastTopic} · ${settings.level}`} />
               <div className="grid gap-3 sm:grid-cols-2">
                 {levels.length > 1 && (
                   <Field label="Save to level" htmlFor="gen-save-level">

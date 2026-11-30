@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowLeft, Clock, TrendingUp, Users } from "lucide-react";
+import { ArrowLeft, Clock, Sparkles, TrendingUp, Users } from "lucide-react";
 import { requireTeacher } from "@/lib/dal/context";
 import { classroomFormOptions, loadClassroom } from "@/features/classrooms/queries";
 import { Badge, EmptyState, PageHeader, StatCard } from "@/components/ui/misc";
 import { AddMemberDialog, DeleteClassroomButton, EditClassroomButton, MemberActions } from "@/components/classes/class-dialogs";
+import { Button } from "@/components/ui/button";
 import { MemberProgressCard } from "@/components/classes/member-progress";
 import { formatMinutes } from "@/lib/utils";
 
@@ -39,6 +40,11 @@ export default async function ClassroomPage({ params }: { params: Promise<{ id: 
               }}
             />
             <DeleteClassroomButton id={classroom.id} name={classroom.name} />
+            <Button asChild variant="outline">
+              <Link href={`/teaching/assignments?ai=${classroom.id}`}>
+                <Sparkles /> Vocabulary with AI
+              </Link>
+            </Button>
             <AddMemberDialog classroomId={classroom.id} />
           </>
         }

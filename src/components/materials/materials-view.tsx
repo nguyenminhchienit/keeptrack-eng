@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Download, Eye, ExternalLink, FileText, Film, Headphones, Library, Link2, Package, Search, type LucideIcon } from "lucide-react";
+import { BookOpen, Download, Eye, ExternalLink, FileText, Film, Headphones, Library, Link2, ListMusic, Package, Search, type LucideIcon } from "lucide-react";
 import { Badge, EmptyState, NativeSelect, PageHeader } from "@/components/ui/misc";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -94,6 +94,16 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
                     <div className="mt-1 flex flex-wrap gap-1">
                       <Badge variant="secondary">{meta.label}</Badge>
                       {m.skill && <Badge variant="violet">{SKILL_LABELS[m.skill as Skill] ?? m.skill}</Badge>}
+                      {m.tracks.length > 1 && (
+                        <Badge variant="outline">
+                          <ListMusic /> {m.tracks.length} tracks
+                        </Badge>
+                      )}
+                      {m.script && (
+                        <Badge variant="outline">
+                          <FileText /> Script
+                        </Badge>
+                      )}
                       {m.className ? (
                         <Badge variant="ink">{m.className}</Badge>
                       ) : (
@@ -107,7 +117,7 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
                   {m.href ? (
                     isPreviewable(m.href) ? (
                       <div className="flex gap-2">
-                        <Button size="sm" className="flex-1" onClick={() => setViewing({ title: m.title, href: m.href! })}>
+                        <Button size="sm" className="flex-1" onClick={() => setViewing({ title: m.title, href: m.href!, script: m.script, tracks: m.tracks })}>
                           <Eye /> View
                         </Button>
                         {detectMedia(m.href).kind === "embed" ? (

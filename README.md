@@ -57,7 +57,7 @@ Editing an assignment updates every copy without touching the learner's own prog
 
 *Vocabulary → Generate with AI*: pick a **topic** (or a suggestion chip), a **CEFR level** (A1–C2, defaults to your level) and **10–30 words**.
 The AI returns each word with IPA, part of speech, Vietnamese meaning, a simple definition and an example. Untick what you don't want, then add the rest; words already in your list are skipped, and the new words can be grouped in a collection (e.g. "Travel (A2)") to study as flashcards.
-Teachers get the same generator in *Assignments → Assign vocabulary list* ("Generate words with AI" fills the word list, which they can edit before assigning).
+Teachers get it in *Assignments → Generate with AI* (or *My Classes → class → Vocabulary with AI*): pick the class, review the words and assign them to every member in one go.
 
 Setup: create a free key at [console.groq.com/keys](https://console.groq.com/keys) and add it to `.env`, then restart the server:
 
@@ -68,6 +68,27 @@ GROQ_MODEL=""
 ```
 
 Without a key the dialog explains that AI isn't set up. Each user can generate up to 20 lists per hour.
+
+### Audio with a script
+
+When a teacher adds an **Audio** material they can upload **one or several audio files** (e.g. Track 1–5 of a lesson — pick them all at once, then rename or reorder them) and attach one **script** (transcript) that all of them share: upload a PDF, TXT, image or Word file, or paste the text. Learners get a track list (the next track starts when one ends; on phones it opens from the `1/5` button in the player bar).
+Learners then open the audio with the script beside it — script on the left and player on the right on desktop; on phones the script fills the top of the screen (scrollable) with a compact player bar at the bottom.
+A **Script** button hides or shows it (remembered per browser) without interrupting playback. If one file can't be played, the player says so on that track while the script and the other tracks keep working. PDF, text and images are shown in place; Word files get a download button.
+
+### Sentence practice with AI
+
+*Learn → Sentence Practice* (same Groq key). Pick a **CEFR level** (A1–C2, defaults to your level) and whether explanations come in Vietnamese or English.
+
+| Tab | How it works | What the AI returns |
+|---|---|---|
+| **Grammar patterns** | 8–10 structures per level, each with its formula, an example and a Vietnamese note (`src/features/practice/structures.ts`), or *My own pattern*. Write your own sentence with it. | a score out of 10, whether the structure was used, the corrected sentence (changes highlighted), each mistake → fix, a 1–2 sentence explanation and a more natural version |
+| **Vietnamese → English** | The AI writes 5 fresh Vietnamese sentences sized for the level (optional topic and grammar focus). Each sentence gets a random situation and sentence type, and the sentences you already did at that level (remembered in your browser) are excluded, so sets don't repeat. Translate them one by one, with an optional hint. | the same feedback plus whether the meaning is right and a sample answer; a summary with the average at the end |
+
+Need more structures? **More with AI** (above the list) generates 1–10 new ones for the selected level — different from the built-in list, the earlier levels and the ones you already have — and saves them to your account (`PracticeStructure`), marked with a ✦; remove one with the bin icon on its card.
+
+Punctuation, apostrophes and capital letters never count ("i have to answer the customers call" is 10/10), and any wording that is grammatically correct and means the same as the original is fully correct, even if it differs from the sample answer. Grading is strict about grammar and meaning: the model lists the mistakes before it scores, and the app caps the score whenever the model had to correct words (one fix → at most 7/10), so a sentence like "I are teacher" can't come back as correct. Translations are judged on meaning first: *Meaning is right* / *partly right* (at most 5/10) / *Wrong meaning* (at most 1/10, and the card shows a correct translation) — an answer that shares no content word with the correct versions always counts as wrong meaning.
+
+Attempts are not saved: they stay in the page for the session. Limits per user: 60 checks, 20 sentence sets and 20 structure generations per hour (up to 100 extra structures per level).
 
 ### The Keep-Track Sheet is tap-to-highlight
 
@@ -128,7 +149,7 @@ src/
   app/(auth)/          login, forgot/reset password (no sign-up)
   app/(app)/           authenticated app shell (sidebar, notifications), navigation filtered by role
     (learner)/         learner-only workspace — its layout redirects staff:
-                       dashboard, sheet, calendar, attendance, homework, books, vocabulary,
+                       dashboard, sheet, calendar, attendance, homework, books, vocabulary, practice,
                        spaced-repetition, analytics, levels, materials
     classes/           teachers & admins: classes, members, member progress (read-only)
     teaching/progress  teachers: progress of every learner in their classes

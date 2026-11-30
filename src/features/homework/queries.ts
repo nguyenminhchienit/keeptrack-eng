@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { localDateKey } from "@/lib/dates";
 import { ensureSheetBacking } from "@/features/tracking/sheet";
-import { safeHref } from "@/features/materials/queries";
+import { safeHref, scriptOf, tracksOf } from "@/features/materials/queries";
 import type { EnrollmentWithTemplate } from "@/lib/dal/context";
 
 export async function loadHomework(userId: string, enrollment: EnrollmentWithTemplate, timezone: string) {
@@ -26,7 +26,7 @@ export async function loadHomework(userId: string, enrollment: EnrollmentWithTem
       },
       orderBy: { createdAt: "desc" },
       include: {
-        material: { select: { id: true, title: true, url: true, filePath: true } },
+        material: { select: { id: true, title: true, url: true, filePath: true, scriptPath: true, scriptText: true, tracks: true } },
         assignment: { select: { classroom: { select: { name: true, teacher: { select: { email: true, profile: { select: { fullName: true } } } } } } } },
       },
     }),
@@ -71,7 +71,9 @@ export async function loadHomework(userId: string, enrollment: EnrollmentWithTem
       unitId: t.unitId,
       lessonId: t.lessonId,
       materialId: t.materialId,
-      material: t.material ? { id: t.material.id, title: t.material.title, href: safeHref(t.material.url) ?? safeHref(t.material.filePath) } : null,
+      material: t.material
+        ? { id: t.material.id, title: t.material.title, href: safeHref(t.material.url) ?? safeHref(t.material.filePath), script: scriptOf(t.material), tracks: tracksOf(t.material) }
+        : null,
       createdAt: t.createdAt.toISOString(),
       completedAt: t.completedAt?.toISOString() ?? null,
       // Assigned by a teacher: the learner updates the status; the teacher owns the rest.

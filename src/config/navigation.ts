@@ -24,6 +24,7 @@ import {
   School,
   TrendingUp,
   ListChecks,
+  PenLine,
 } from "lucide-react";
 
 export interface NavItem {
@@ -50,6 +51,7 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/homework", label: "Homework", icon: ClipboardList },
       { href: "/books", label: "My Books", icon: BookOpen },
       { href: "/vocabulary", label: "Vocabulary", icon: BookMarked },
+      { href: "/practice", label: "Sentence Practice", icon: PenLine },
       { href: "/spaced-repetition", label: "Spaced Repetition", icon: Repeat },
       { href: "/analytics", label: "Analytics", icon: BarChart3 },
     ],

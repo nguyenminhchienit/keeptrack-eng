@@ -15,6 +15,19 @@ export interface AssignmentWord {
   word: string;
   meaning: string | null;
   example: string | null;
+  // Filled when the list was generated with AI.
+  pronunciation?: string | null;
+  partOfSpeech?: string | null;
+  definition?: string | null;
+}
+
+/** Keep IPA / part of speech / definition for words that survive a text edit of the list. */
+export function mergeWordDetails(next: AssignmentWord[], previous: AssignmentWord[]): AssignmentWord[] {
+  const prev = new Map(previous.map((w) => [w.word.toLowerCase(), w]));
+  return next.map((w) => {
+    const p = prev.get(w.word.toLowerCase());
+    return p ? { ...w, pronunciation: p.pronunciation ?? null, partOfSpeech: p.partOfSpeech ?? null, definition: p.definition ?? null } : w;
+  });
 }
 
 export function parseWords(json: string | null | undefined): AssignmentWord[] {
@@ -68,7 +81,16 @@ async function addWordsToCollection(userId: string, levelId: string, collectionI
     let item = await db.vocabularyItem.findFirst({ where: { userId, levelId, deletedAt: null, word: w.word } });
     if (!item) {
       item = await db.vocabularyItem.create({
-        data: { userId, levelId, word: w.word, vietnameseMeaning: w.meaning, example: w.example },
+        data: {
+          userId,
+          levelId,
+          word: w.word,
+          vietnameseMeaning: w.meaning,
+          example: w.example,
+          pronunciation: w.pronunciation ?? null,
+          partOfSpeech: w.partOfSpeech ?? null,
+          definition: w.definition ?? null,
+        },
       });
     }
     await db.vocabularyCollectionItem.upsert({
