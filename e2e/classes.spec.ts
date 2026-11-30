@@ -250,5 +250,6 @@ test("admin creates a teacher account from User Management", async ({ page }) =>
   await expect(page.getByTestId("temp-email")).toHaveText(teacherEmail);
   await page.getByRole("button", { name: "Done" }).click();
   await page.goto(`/admin/users?q=${encodeURIComponent(teacherEmail)}`);
-  await expect(page.getByText("Teacher", { exact: true })).toBeVisible();
+  // The role badge is rendered once for phones and once for wider screens; check the visible one.
+  await expect(page.getByText("Teacher", { exact: true }).filter({ visible: true })).toBeVisible();
 });

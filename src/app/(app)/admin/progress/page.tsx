@@ -125,8 +125,8 @@ export default async function AdminProgressPage({ searchParams }: { searchParams
             <THead>
               <TR>
                 <SortHead s="name">Learner</SortHead>
-                <TH>Level</TH>
-                <SortHead s="progress" className="min-w-36">
+                <TH className="hidden sm:table-cell">Level</TH>
+                <SortHead s="progress" className="min-w-24 sm:min-w-36">
                   Overall
                 </SortHead>
                 {sectionTitles.map((t) => (
@@ -151,7 +151,7 @@ export default async function AdminProgressPage({ searchParams }: { searchParams
                     </Link>
                     <span className="block text-xs text-muted-foreground">{e.user.profile?.className ?? e.user.email}</span>
                   </TD>
-                  <TD>
+                  <TD className="hidden sm:table-cell">
                     <Badge variant={e.status === "COMPLETED" ? "success" : "default"}>{e.level.code}</Badge>
                   </TD>
                   <TD>
@@ -170,7 +170,7 @@ export default async function AdminProgressPage({ searchParams }: { searchParams
                   })}
                   <TD className="text-right text-xs tabular-nums">
                     {formatMinutes(m)}
-                    <span className="block text-muted-foreground">{sessions} sessions</span>
+                    <span className="hidden text-muted-foreground sm:block">{sessions} sessions</span>
                   </TD>
                   <TD className="hidden text-xs text-muted-foreground md:table-cell">{e.user.lastActiveAt ? formatDistanceToNow(e.user.lastActiveAt, { addSuffix: true }) : "Never"}</TD>
                 </TR>

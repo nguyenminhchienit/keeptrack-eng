@@ -22,7 +22,7 @@ export default async function ClassroomPage({ params }: { params: Promise<{ id: 
       </Link>
       <PageHeader
         title={classroom.name}
-        eyebrow={<Badge>{classroom.level.code} · {classroom.level.name}</Badge>}
+        eyebrow={<Badge>{classroom.level.name === classroom.level.code ? classroom.level.code : `${classroom.level.code} · ${classroom.level.name}`}</Badge>}
         description={[classroom.schedule, `Teacher: ${classroom.teacher.profile?.fullName ?? classroom.teacher.email}`, classroom.description].filter(Boolean).join(" · ")}
         actions={
           <>
@@ -57,7 +57,7 @@ export default async function ClassroomPage({ params }: { params: Promise<{ id: 
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Learner progress</h2>
-              <p className="text-xs text-muted-foreground">Open a learner to see their full dashboard and 267-cell sheet. Read-only: only learners change their own records.</p>
+              <p className="hidden text-xs text-muted-foreground sm:block">Open a learner to see their full dashboard and 267-cell sheet. Read-only: only learners change their own records.</p>
             </div>
           </div>
           <div className="kt-stagger grid gap-3 xl:grid-cols-2">

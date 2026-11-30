@@ -76,7 +76,7 @@ export default async function AdminEnrollmentsPage({ searchParams }: { searchPar
               <TR>
                 <TH>Learner</TH>
                 <TH>Level</TH>
-                <TH>Status</TH>
+                <TH className="hidden sm:table-cell">Status</TH>
                 <TH className="hidden md:table-cell">Enrolled</TH>
                 <TH className="hidden lg:table-cell">Granted by</TH>
                 <TH className="text-right">Access</TH>
@@ -94,7 +94,7 @@ export default async function AdminEnrollmentsPage({ searchParams }: { searchPar
                   <TD>
                     <Badge>{e.level.code}</Badge> <span className="text-xs text-muted-foreground">v{e.templateVersion.version}</span>
                   </TD>
-                  <TD>
+                  <TD className="hidden sm:table-cell">
                     <Badge variant={e.status === "COMPLETED" ? "success" : e.status === "REVOKED" ? "destructive" : "default"}>
                       {e.status === "REVOKED" ? "access removed" : e.status.toLowerCase()}
                     </Badge>

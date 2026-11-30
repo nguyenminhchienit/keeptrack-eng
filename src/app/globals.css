@@ -132,6 +132,8 @@
   }
   html {
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     scroll-behavior: smooth;
   }
   body {
@@ -188,6 +190,7 @@
 @keyframes kt-shimmer { from { background-position: -200% 0 } to { background-position: 200% 0 } }
 @keyframes kt-grow-x { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 @keyframes kt-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes kt-eq { 0%, 100% { transform: scaleY(0.35) } 50% { transform: scaleY(1) } }
 @keyframes kt-cell-fill {
   0%, 8% { background: var(--auth-cell); transform: scale(1) }
   14% { background: var(--auth-ink); transform: scale(1.18) }
@@ -247,5 +250,16 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* iOS Safari zooms the page when a field with text under 16px gets focus. On touch screens,
+   fields use 16px so tapping into them never zooms (pinch-zoom still works). Unlayered, so it
+   wins over utility classes such as text-sm. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }

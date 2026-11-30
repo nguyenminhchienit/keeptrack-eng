@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, ClipboardList, Columns3, Link2, List, ListTodo, Search, Timer, BookOpen } from "lucide-react";
+import { CalendarDays, CheckCircle2, ClipboardList, Columns3, Link2, List, ListTodo, Search, SlidersHorizontal, Timer, BookOpen } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, NativeSelect, PageHeader, StatCard } from "@/components/ui/misc";
 import { Progress, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/primitives";
@@ -33,6 +33,7 @@ export function HomeworkView({ data, today, levelName }: { data: HomeworkData; t
   const [courseId, setCourseId] = useState("");
   const [unitId, setUnitId] = useState("");
   const [sort, setSort] = useState<SortKey>("due");
+  const [showFilters, setShowFilters] = useState(false); // phones: filters fold away
   const [openTask, setOpenTask] = useState<HomeworkTaskRow | null>(null);
   const [openUnitId, setOpenUnitId] = useState<string | null>(params.get("unit"));
 
@@ -147,6 +148,16 @@ export function HomeworkView({ data, today, levelName }: { data: HomeworkData; t
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input className="pl-9" placeholder="Search tasks…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search tasks" />
               </div>
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+                aria-label="Filters"
+                className={cn("relative flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border bg-card px-3 sm:hidden", showFilters && "bg-accent")}
+              >
+                <SlidersHorizontal className="size-4" />
+                {[status, priority, courseId].filter(Boolean).length > 0 && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-primary" />}
+              </button>
               <div className="flex h-10 shrink-0 rounded-xl border bg-card p-1">
                 {(
                   [
@@ -168,7 +179,7 @@ export function HomeworkView({ data, today, levelName }: { data: HomeworkData; t
                 ))}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <div className={cn("grid-cols-2 gap-2 sm:grid sm:grid-cols-3 lg:grid-cols-5", showFilters ? "grid" : "hidden")}>
               <NativeSelect aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">All statuses</option>
                 {TASK_STATUSES.map((s) => (

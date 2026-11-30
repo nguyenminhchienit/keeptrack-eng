@@ -66,16 +66,16 @@ export function EnrollmentRowActions({ enrollmentId, status }: { enrollmentId: s
   const { pending, run } = useAction();
   if (status === "REVOKED") {
     return (
-      <Button size="sm" variant="outline" loading={pending} onClick={() => void run(() => restoreEnrollmentAction(enrollmentId))}>
-        <RotateCcw /> Restore
+      <Button size="sm" variant="outline" loading={pending} onClick={() => void run(() => restoreEnrollmentAction(enrollmentId))} aria-label="Restore access">
+        <RotateCcw /> <span className="hidden sm:inline">Restore</span>
       </Button>
     );
   }
   return (
     <ConfirmDialog
       trigger={
-        <Button size="sm" variant="ghost" className="text-destructive">
-          <UserMinus /> Remove access
+        <Button size="sm" variant="ghost" className="text-destructive" aria-label="Remove access">
+          <UserMinus /> <span className="hidden sm:inline">Remove access</span>
         </Button>
       }
       title="Remove level access?"

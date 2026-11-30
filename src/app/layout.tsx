@@ -12,6 +12,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Lets pages pad around the iPhone home bar / notch with env(safe-area-inset-*).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fdfdfd" },
     { media: "(prefers-color-scheme: dark)", color: "#121214" },

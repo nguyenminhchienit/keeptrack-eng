@@ -8,6 +8,8 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Field, NativeSelect } from "@/components/ui/misc";
 import { useAction } from "@/hooks/use-action";
 import { formatDateKey } from "@/lib/dates";
+import { isPreviewable } from "@/lib/media";
+import { MaterialViewer, type ViewableMaterial } from "@/components/materials/material-viewer";
 import { PRIORITIES, TASK_STATUSES, TASK_STATUS_LABELS, type Priority, type TaskStatus } from "@/lib/constants";
 import { deleteTaskAction, updateTaskAction } from "@/features/homework/actions";
 import type { HomeworkCourse, HomeworkTaskRow } from "@/features/homework/queries";
@@ -48,6 +50,7 @@ function TaskForm({ t, onClose, courses, materials }: { t: HomeworkTaskRow; onCl
   const [materialId, setMaterialId] = useState(t.materialId ?? "");
   // Assigned by a teacher: only the status and the unit link are the learner's to change.
   const locked = !!t.assigned;
+  const [viewing, setViewing] = useState<ViewableMaterial | null>(null);
 
   const units = useMemo(() => courses.find((c) => c.id === courseId)?.units ?? [], [courses, courseId]);
   const lessons = useMemo(() => units.find((u) => u.id === unitId)?.lessons ?? [], [units, unitId]);
@@ -80,11 +83,20 @@ function TaskForm({ t, onClose, courses, materials }: { t: HomeworkTaskRow; onCl
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
               {t.dueDate && <span>Due {formatDateKey(t.dueDate, "MMM d, yyyy")}</span>}
               <span>{PRIORITY_LABELS[t.priority as Priority]} priority</span>
-              {t.material?.href && (
-                <a href={t.material.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline">
-                  <Paperclip className="size-3" /> {t.material.title}
-                </a>
-              )}
+              {t.material?.href &&
+                (isPreviewable(t.material.href) ? (
+                  <button
+                    type="button"
+                    onClick={() => setViewing({ title: t.material!.title, href: t.material!.href! })}
+                    className="inline-flex cursor-pointer items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline"
+                  >
+                    <Paperclip className="size-3" /> {t.material.title}
+                  </button>
+                ) : (
+                  <a href={t.material.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline">
+                    <Paperclip className="size-3" /> {t.material.title}
+                  </a>
+                ))}
             </div>
           </div>
         ) : (
@@ -189,6 +201,7 @@ function TaskForm({ t, onClose, courses, materials }: { t: HomeworkTaskRow; onCl
           </Button>
         </DialogFooter>
       </form>
+      <MaterialViewer material={viewing} onClose={() => setViewing(null)} />
     </>
   );
 }

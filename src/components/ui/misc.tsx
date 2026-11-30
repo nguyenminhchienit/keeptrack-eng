@@ -76,7 +76,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("kt-dots flex animate-rise flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-16 text-center", className)}>
+    <div className={cn("kt-dots flex animate-rise flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-5 py-10 text-center sm:gap-4 sm:px-6 sm:py-16", className)}>
       <div className="flex size-12 animate-[kt-float_4s_ease-in-out_infinite] items-center justify-center rounded-2xl border bg-card shadow-soft">
         <Icon className="size-5" />
       </div>
@@ -91,11 +91,11 @@ export function EmptyState({
 
 export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: string; actions?: React.ReactNode; eyebrow?: React.ReactNode }) {
   return (
-    <div className="mb-8 flex animate-rise flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0 space-y-2">
+    <div className="mb-5 flex animate-rise flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+      <div className="min-w-0 space-y-1.5 sm:space-y-2">
         {eyebrow}
-        <h1 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[34px]">{title}</h1>
-        {description && <p className="max-w-2xl text-[15px] text-muted-foreground">{description}</p>}
+        <h1 className="text-2xl font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[34px]">{title}</h1>
+        {description && <p className="hidden max-w-2xl text-[15px] text-muted-foreground sm:block">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{actions}</div>}
     </div>
@@ -146,15 +146,15 @@ export function StatCard({
   className?: string;
 }) {
   return (
-    <div className={cn("kt-lift group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-soft", className)}>
-      <div className="flex items-center justify-between">
-        <p className="text-[13px] text-muted-foreground">{label}</p>
+    <div className={cn("kt-lift group relative overflow-hidden rounded-2xl border bg-card p-3.5 shadow-soft sm:p-5", className)}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="truncate text-xs text-muted-foreground sm:text-[13px]">{label}</p>
         <Icon className="size-4 text-muted-foreground/70 transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-110 group-hover:text-foreground" />
       </div>
-      <p className="mt-4 text-[32px] font-semibold leading-none tracking-[-0.04em]">
+      <p className="mt-2.5 text-2xl font-semibold leading-none tracking-[-0.04em] sm:mt-4 sm:text-[32px]">
         {typeof value === "number" ? <CountUp value={value} suffix={suffix} /> : value}
       </p>
-      {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-2 hidden text-xs text-muted-foreground sm:block">{hint}</p>}
     </div>
   );
 }

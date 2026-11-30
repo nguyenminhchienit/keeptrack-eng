@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh">
       <Sidebar role={user.role} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border/60 bg-background/75 px-4 backdrop-blur-xl backdrop-saturate-150 sm:px-6 lg:px-10">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/60 bg-background/75 px-3 backdrop-blur-xl backdrop-saturate-150 sm:h-16 sm:px-6 lg:px-10">
           <MobileNav role={user.role} />
           {learner ? (
             <LevelSwitcher
@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         {!user.emailVerifiedAt && <VerifyEmailBanner />}
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-3.5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-10 lg:py-10">{children}</main>
       </div>
       <ThemeSync theme={settings.theme} />
       <BrowserNotifier enabled={settings.browserNotifications} />

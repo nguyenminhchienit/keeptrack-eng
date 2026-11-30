@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Eye, EyeOff, ExternalLink, FileStack, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Eye, EyeOff, ExternalLink, FileStack, MoreHorizontal, Pencil, Play, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Badge, EmptyState, Field, NativeSelect, Table, TBody, TD, TH, THead, TR } from "@/components/ui/misc";
@@ -12,6 +12,8 @@ import { FileUploadButton } from "@/components/ui/file-upload";
 import { useAction } from "@/hooks/use-action";
 import { MATERIAL_TYPES, SKILLS, SKILL_LABELS, type MaterialType, type Skill } from "@/lib/constants";
 import { createMaterialAction, deleteMaterialAction, setMaterialPublishedAction, updateMaterialAction } from "@/features/materials/actions";
+import { detectMedia, downloadHref, isPreviewable } from "@/lib/media";
+import { MaterialViewer, type ViewableMaterial } from "./material-viewer";
 
 export interface MaterialRow {
   id: string;
@@ -47,6 +49,7 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
   const [classFilter, setClassFilter] = useState("");
   const [edit, setEdit] = useState<{ id: string | null; v: typeof EMPTY } | null>(null);
   const [deleting, setDeleting] = useState<MaterialRow | null>(null);
+  const [viewing, setViewing] = useState<ViewableMaterial | null>(null);
   const teacher = mode === "teacher";
 
   const filtered = useMemo(
@@ -137,11 +140,24 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild>
-                          <a href={m.filePath ?? m.url ?? "#"} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink /> Open
-                          </a>
-                        </DropdownMenuItem>
+                        {isPreviewable(m.filePath ?? m.url ?? "") && (
+                          <DropdownMenuItem onSelect={() => setViewing({ title: m.title, href: (m.filePath ?? m.url)! })}>
+                            <Play /> Preview
+                          </DropdownMenuItem>
+                        )}
+                        {isPreviewable(m.filePath ?? m.url ?? "") && detectMedia(m.filePath ?? m.url ?? "").kind !== "embed" ? (
+                          <DropdownMenuItem asChild>
+                            <a href={downloadHref((m.filePath ?? m.url)!)} download>
+                              <Download /> Download
+                            </a>
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem asChild>
+                            <a href={m.filePath ?? m.url ?? "#"} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink /> Open
+                            </a>
+                          </DropdownMenuItem>
+                        )}
                         {teacher && (
                           <DropdownMenuItem
                             onSelect={() =>
@@ -238,7 +254,7 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
                 <Input id="m-url" type="url" value={edit.v.url} onChange={(e) => set("url", e.target.value)} placeholder="https://…" />
               </Field>
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-3">
-                <FileUploadButton kind="material" accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.mp4,.txt,.docx" label="Upload file" onUploaded={(url) => set("filePath", url)} />
+                <FileUploadButton kind="material" accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.m4a,.mp4,.webm,.txt,.docx" label="Upload file" onUploaded={(url) => set("filePath", url)} />
                 {edit.v.filePath ? (
                   <span className="flex min-w-0 items-center gap-2 text-xs">
                     <a href={edit.v.filePath} target="_blank" rel="noopener noreferrer" className="truncate underline-offset-2 hover:underline">
@@ -249,7 +265,7 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
                     </button>
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground">PDF, image, audio, video, text or DOCX (max 20 MB)</span>
+                  <span className="text-xs text-muted-foreground">PDF, audio, video, image, text or DOCX (max 50 MB)</span>
                 )}
               </div>
               <label className="flex items-center justify-between rounded-xl border p-3 text-sm">
@@ -265,6 +281,8 @@ export function MaterialsManager({ rows, classes, mode }: { rows: MaterialRow[];
           )}
         </DialogContent>
       </Dialog>
+
+      <MaterialViewer material={viewing} onClose={() => setViewing(null)} />
 
       {deleting && (
         <Dialog open onOpenChange={(o) => !o && setDeleting(null)}>

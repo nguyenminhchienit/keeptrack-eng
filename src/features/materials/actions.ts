@@ -7,6 +7,7 @@ import { ActionError, runAction } from "@/lib/action";
 import { audit, requireTeacherAction } from "@/lib/dal/context";
 import type { SessionUser } from "@/lib/auth/session";
 import { MATERIAL_TYPES, SKILLS } from "@/lib/constants";
+import { isUploadedFileUrl } from "@/lib/upload-kinds";
 
 // Teachers upload learning materials for their own classes; administrators moderate (hide / delete).
 
@@ -28,7 +29,7 @@ const materialSchema = z
       .max(500)
       .optional()
       .nullable()
-      .refine((v) => !v || v.startsWith("/uploads/"), "Invalid file"),
+      .refine((v) => !v || isUploadedFileUrl(v), "Invalid file"),
     skill: z.enum(SKILLS).optional().nullable().or(z.literal("")),
     classroomId: z.string().uuid("Choose a class"),
     isPublished: z.boolean(),

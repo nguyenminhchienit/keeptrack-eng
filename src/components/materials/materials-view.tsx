@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, ExternalLink, FileText, Film, Headphones, Library, Link2, Package, Search, type LucideIcon } from "lucide-react";
+import { BookOpen, Download, Eye, ExternalLink, FileText, Film, Headphones, Library, Link2, Package, Search, type LucideIcon } from "lucide-react";
 import { Badge, EmptyState, NativeSelect, PageHeader } from "@/components/ui/misc";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { MATERIAL_TYPES, SKILLS, SKILL_LABELS, type Skill } from "@/lib/constants";
 import type { UserMaterialsData } from "@/features/materials/queries";
+import { detectMedia, downloadHref, isPreviewable } from "@/lib/media";
+import { MaterialViewer, type ViewableMaterial } from "./material-viewer";
 
 const TYPE_META: Record<string, { label: string; icon: LucideIcon }> = {
   LINK: { label: "Link", icon: Link2 },
@@ -22,6 +24,7 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
   const [level, setLevel] = useState<string>(data.currentLevelId ?? "");
   const [type, setType] = useState("");
   const [skill, setSkill] = useState("");
+  const [viewing, setViewing] = useState<ViewableMaterial | null>(null);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -36,7 +39,7 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
 
   return (
     <div>
-      <PageHeader title="Learning Materials" description="Resources shared by your teachers for the levels you're enrolled in." />
+      <PageHeader title="Learning Materials" description="Books, audio, video and links from your teachers." />
       <div className="mb-4 flex flex-col gap-2 md:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -48,7 +51,6 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
             {data.levels.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
-                {l.id === data.currentLevelId ? " (current)" : ""}
               </option>
             ))}
             <option value="GLOBAL">General (all levels)</option>
@@ -73,7 +75,7 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
       </div>
 
       {data.materials.length === 0 ? (
-        <EmptyState icon={Library} title="No materials yet" description="When an administrator publishes learning materials for your levels, they'll appear here." />
+        <EmptyState icon={Library} title="No materials yet" description="Materials your teachers share appear here." />
       ) : filtered.length === 0 ? (
         <EmptyState icon={Search} title="No materials match your filters" />
       ) : (
@@ -100,14 +102,35 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
                     </div>
                   </div>
                 </div>
-                {m.description && <p className="mt-3 line-clamp-3 text-xs text-muted-foreground">{m.description}</p>}
+                {m.description && <p className="mt-3 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-3">{m.description}</p>}
                 <div className="mt-auto pt-3">
                   {m.href ? (
-                    <Button asChild size="sm" variant="outline" className="w-full">
-                      <a href={m.href} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink /> {m.isFile ? "Open file" : "Open link"}
-                      </a>
-                    </Button>
+                    isPreviewable(m.href) ? (
+                      <div className="flex gap-2">
+                        <Button size="sm" className="flex-1" onClick={() => setViewing({ title: m.title, href: m.href! })}>
+                          <Eye /> View
+                        </Button>
+                        {detectMedia(m.href).kind === "embed" ? (
+                          <Button asChild size="sm" variant="outline" aria-label={`Open ${m.title} on its website`}>
+                            <a href={m.href} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink />
+                            </a>
+                          </Button>
+                        ) : (
+                          <Button asChild size="sm" variant="outline" aria-label={`Download ${m.title}`}>
+                            <a href={downloadHref(m.href)} download>
+                              <Download />
+                            </a>
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <Button asChild size="sm" variant="outline" className="w-full">
+                        <a href={m.href} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink /> {m.isFile ? "Open file" : "Open link"}
+                        </a>
+                      </Button>
+                    )
                   ) : (
                     <p className="text-center text-xs text-muted-foreground">No link attached</p>
                   )}
@@ -117,6 +140,7 @@ export function MaterialsView({ data }: { data: UserMaterialsData }) {
           })}
         </div>
       )}
+      <MaterialViewer material={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }

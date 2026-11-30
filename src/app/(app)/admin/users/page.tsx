@@ -48,7 +48,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             <THead>
               <TR>
                 <TH>User</TH>
-                <TH>Role</TH>
+                <TH className="hidden sm:table-cell">Role</TH>
                 <TH className="hidden md:table-cell">Levels</TH>
                 <TH className="hidden sm:table-cell">Last active</TH>
                 <TH className="w-10" />
@@ -66,11 +66,14 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                           {!u.isActive && <Badge variant="destructive">deactivated</Badge>}
                           {u.isDemo && <Badge variant="outline">demo</Badge>}
                         </span>
-                        <span className="block truncate text-xs text-muted-foreground">{u.email}</span>
+                        <span className="block max-w-[52vw] truncate text-xs text-muted-foreground sm:max-w-none">{u.email}</span>
+                        <span className="mt-1 block sm:hidden">
+                          <Badge variant={u.role === "ADMIN" ? "violet" : u.role === "TEACHER" ? "sky" : "secondary"}>{ROLE_LABELS[u.role as Role] ?? u.role}</Badge>
+                        </span>
                       </span>
                     </Link>
                   </TD>
-                  <TD>
+                  <TD className="hidden sm:table-cell">
                     <Badge variant={u.role === "ADMIN" ? "violet" : u.role === "TEACHER" ? "sky" : "secondary"}>{ROLE_LABELS[u.role as Role] ?? u.role}</Badge>
                     {u.mustChangePassword && (
                       <Badge variant="outline" className="ml-1">

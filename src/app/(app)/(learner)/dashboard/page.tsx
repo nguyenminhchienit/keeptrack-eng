@@ -83,20 +83,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-10">
       {/* Greeting */}
-      <header className="flex animate-rise flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <header className="flex animate-rise flex-col gap-4 sm:gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-[13px] text-muted-foreground">{formatDateKey(d.today, "EEEE, MMMM d")}</p>
-          <h1 className="mt-2 text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[44px]">
+          <h1 className="mt-1.5 text-[26px] font-semibold leading-[1.1] tracking-[-0.035em] sm:mt-2 sm:text-[44px] sm:leading-[1.05]">
             {welcome ? "Welcome to KeepTrack," : `${greeting(timezone)},`} <span className="text-muted-foreground">{displayName}.</span>
           </h1>
           <div className="mt-3 flex items-center gap-2 text-[13px] text-muted-foreground">
             <Badge variant="ink">{enrollment.level.code}</Badge>
-            <span>{enrollment.level.name}</span>
+            {enrollment.level.name !== enrollment.level.code && <span>{enrollment.level.name}</span>}
             {enrollment.status === "COMPLETED" && <Badge variant="success">Completed</Badge>}
           </div>
         </div>
         {d.motivations.length > 0 && (
-          <Link href="/sheet#motivations" className="group max-w-sm border-l-2 border-foreground/80 py-1 pl-4 transition-colors hover:border-foreground">
+          <Link href="/sheet#motivations" className="group hidden max-w-sm border-l-2 sm:block border-foreground/80 py-1 pl-4 transition-colors hover:border-foreground">
             <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Why I&apos;m learning</p>
             <p className="mt-1.5 line-clamp-2 text-[15px] italic leading-snug text-foreground/85">&ldquo;{d.motivations[0]}&rdquo;</p>
           </Link>
@@ -235,14 +235,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <Card className="animate-rise">
         <CardHeader>
           <CardTitle>Activity</CardTitle>
-          <CardDescription>Study time per day over the last year</CardDescription>
+          <CardDescription className="hidden sm:block">Study time per day over the last year</CardDescription>
         </CardHeader>
         <CardContent>
           <YearHeatmap days={d.heat} />
         </CardContent>
       </Card>
 
-      <div className="kt-stagger grid gap-4 lg:grid-cols-2">
+      <div className="kt-stagger hidden gap-4 md:grid lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Weekly study hours</CardTitle>
@@ -264,7 +264,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="kt-stagger grid gap-4 lg:grid-cols-2">
-        <Card>
+        <Card className="hidden md:block">
           <CardHeader>
             <CardTitle>Recent</CardTitle>
           </CardHeader>
@@ -295,7 +295,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <Card>
           <CardHeader>
             <CardTitle>Coming up</CardTitle>
-            <CardDescription>Homework and reviews in the next 7 days</CardDescription>
+            <CardDescription className="hidden sm:block">Homework and reviews in the next 7 days</CardDescription>
           </CardHeader>
           <CardContent>
             {d.upcoming.length ? (

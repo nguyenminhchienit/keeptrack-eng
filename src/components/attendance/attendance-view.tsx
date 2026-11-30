@@ -326,7 +326,7 @@ export function AttendanceView({ classes, activeId, today, sheetCells }: { class
                 <TH>Session</TH>
                 <TH>Date</TH>
                 <TH>Status</TH>
-                <TH>Notes</TH>
+                <TH className="hidden sm:table-cell">Notes</TH>
                 <TH className="text-right">Actions</TH>
               </TR>
             </THead>
@@ -334,14 +334,17 @@ export function AttendanceView({ classes, activeId, today, sheetCells }: { class
               {history.map((r) => (
                 <TR key={r.id}>
                   <TD className="font-medium tabular-nums">#{r.sessionNumber}</TD>
-                  <TD className="whitespace-nowrap">{formatDateKey(r.date, "EEE, MMM d, yyyy")}</TD>
+                  <TD className="whitespace-nowrap">
+                    <span className="sm:hidden">{formatDateKey(r.date, "MMM d")}</span>
+                    <span className="hidden sm:inline">{formatDateKey(r.date, "EEE, MMM d, yyyy")}</span>
+                  </TD>
                   <TD>
                     <Badge variant={STATUS_VARIANT[r.status] ?? "outline"}>{ATTENDANCE_LABELS[r.status as AttendanceStatus] ?? r.status}</Badge>
                   </TD>
-                  <TD className="max-w-xs truncate text-muted-foreground">{r.notes ?? "—"}</TD>
+                  <TD className="hidden max-w-xs truncate text-muted-foreground sm:table-cell">{r.notes ?? "—"}</TD>
                   <TD className="text-right">
-                    <Button size="sm" variant="ghost" onClick={() => setSession(r.sessionNumber)}>
-                      <Pencil /> Edit
+                    <Button size="sm" variant="ghost" onClick={() => setSession(r.sessionNumber)} aria-label={`Edit session ${r.sessionNumber}`}>
+                      <Pencil /> <span className="hidden sm:inline">Edit</span>
                     </Button>
                   </TD>
                 </TR>

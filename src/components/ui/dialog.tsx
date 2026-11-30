@@ -16,7 +16,7 @@ export function DialogContent({ className, children, wide, ...props }: React.Com
       <DialogPrimitive.Overlay className="kt-fade fixed inset-0 z-50 bg-black/25 backdrop-blur-sm dark:bg-black/50" />
       <DialogPrimitive.Content
         className={cn(
-          "kt-dialog fixed z-50 flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto border bg-card p-6 shadow-[0_24px_80px_-20px_rgb(0_0_0/0.35)]",
+          "kt-dialog fixed z-50 flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_24px_80px_-20px_rgb(0_0_0/0.35)] sm:p-6",
           "bottom-0 left-0 rounded-t-3xl sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl",
           wide ? "sm:max-w-2xl" : "sm:max-w-lg",
           className,
