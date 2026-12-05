@@ -99,3 +99,47 @@ export async function groqJson(
   console.error("[groq] all models failed:", lastError);
   throw new AiError("The AI service is unavailable right now. Please try again.", "unavailable");
 }
+
+const WHISPER_MODELS = ["whisper-large-v3-turbo", "whisper-large-v3"];
+
+/**
+ * Speech to text with Groq's hosted Whisper (same key, free tier). English only: the app checks
+ * what learners say in English, so a fixed language avoids Whisper "translating" accented speech.
+ */
+export async function groqTranscribe(audio: Blob, filename: string): Promise<string> {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) throw new AiError("Speech recognition is not set up yet (missing GROQ_API_KEY).", "not_configured");
+  let lastError = "";
+  for (const model of WHISPER_MODELS) {
+    const form = new FormData();
+    form.append("file", audio, filename);
+    form.append("model", model);
+    form.append("language", "en");
+    form.append("response_format", "json");
+    form.append("temperature", "0");
+    let res: Response;
+    try {
+      res = await fetch(`${ENDPOINT}/audio/transcriptions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}` },
+        body: form,
+        signal: AbortSignal.timeout(45_000),
+        cache: "no-store",
+      });
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e);
+      continue;
+    }
+    if (res.status === 401 || res.status === 403) throw new AiError("The Groq API key was rejected. Check GROQ_API_KEY.", "not_configured");
+    if (res.status === 429) throw new AiError("The free speech quota is used up for now. Try again in a minute.", "rate_limited");
+    if (!res.ok) {
+      lastError = `${model}: ${res.status} ${(await res.text().catch(() => "")).slice(0, 200)}`;
+      if (res.status === 400 && /audio|file|format|duration/i.test(lastError)) throw new AiError("That recording couldn't be read. Try recording again.", "bad_output");
+      continue;
+    }
+    const data = (await res.json().catch(() => null)) as { text?: string } | null;
+    return (data?.text ?? "").trim();
+  }
+  console.error("[groq] transcription failed:", lastError);
+  throw new AiError("Speech recognition is unavailable right now. Please try again.", "unavailable");
+}

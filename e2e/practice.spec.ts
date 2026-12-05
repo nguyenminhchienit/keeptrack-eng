@@ -3,7 +3,9 @@ import { newLearner } from "./helpers";
 
 test("sentence practice: grammar patterns by level and Vietnamese → English", async ({ page }) => {
   await newLearner(page, "Practice Learner", "practice");
-  await page.getByRole("link", { name: "Sentence Practice" }).first().click();
+  await page.getByRole("link", { name: "Practice", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await page.getByRole("link", { name: /Writing/ }).click();
   await expect(page.getByRole("heading", { name: "Sentence Practice" })).toBeVisible();
 
   // The level follows the learner's level (A2) and lists that level's structures.

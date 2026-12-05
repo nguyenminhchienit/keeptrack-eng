@@ -162,7 +162,7 @@ export async function generateStructuresAction(input: z.input<typeof structuresS
       const row = await db.practiceStructure.create({ data: { userId: user.id, level: data.level, ...it } });
       created.push({ id: row.id, level: data.level, name: row.name, formula: row.formula, example: row.example, vi: row.vi, custom: true });
     }
-    revalidatePath("/practice");
+    revalidatePath("/practice/writing");
     return created;
   });
 }
@@ -173,6 +173,6 @@ export async function deleteStructureAction(id: string) {
     const user = await requireUserAction();
     const { count } = await db.practiceStructure.deleteMany({ where: { id: String(id), userId: user.id } });
     if (!count) throw new ActionError("Structure not found.");
-    revalidatePath("/practice");
+    revalidatePath("/practice/writing");
   }, "Structure removed.");
 }

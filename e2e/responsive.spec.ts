@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectSheetStructure, newLearner } from "./helpers";
 
-const PAGES = ["/dashboard", "/sheet", "/calendar", "/attendance", "/homework", "/books", "/vocabulary", "/spaced-repetition", "/analytics", "/levels", "/materials", "/notifications", "/settings"];
+const PAGES = ["/dashboard", "/sheet", "/calendar", "/attendance", "/homework", "/books", "/vocabulary", "/spaced-repetition", "/analytics", "/practice", "/practice/listening", "/practice/speaking", "/practice/reading", "/practice/writing", "/levels", "/materials", "/notifications", "/settings"];
 
 test("mobile: all 267 cells available and no horizontal page overflow", async ({ page }) => {
   await newLearner(page, "Mobile Tester", "mobile");
@@ -20,6 +20,6 @@ test("mobile: all 267 cells available and no horizontal page overflow", async ({
 
   // Mobile navigation drawer works.
   await page.getByRole("button", { name: "Open navigation" }).tap();
-  await page.getByRole("dialog").getByRole("link", { name: "My Books" }).tap();
-  await expect(page).toHaveURL(/\/books/);
+  await page.getByRole("dialog").getByRole("link", { name: "Vocabulary" }).tap();
+  await expect(page).toHaveURL(/\/vocabulary/);
 });
